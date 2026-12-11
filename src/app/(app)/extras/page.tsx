@@ -58,14 +58,26 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
     }
   }
 
-  const [{ data: metodos }, { data: categorias }, { data: gastos }, { data: ingresos }] = accountId
+  const [
+    { data: metodos },
+    { data: categorias },
+    { data: gastos },
+    { data: ingresos },
+    { data: plantillasIngreso },
+  ] = accountId
     ? await Promise.all([
         supabase.from('payment_methods').select('*').eq('account_id', accountId).eq('activo', true),
         supabase.from('categories').select('*').eq('account_id', accountId).eq('activo', true),
         gastosQuery!,
         ingresosQuery!,
+        supabase
+          .from('income_templates')
+          .select('id, nombre')
+          .eq('account_id', accountId)
+          .eq('activo', true)
+          .order('nombre'),
       ])
-    : [{ data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }];
+    : [{ data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }];
 
   // Orden: por fecha ascendente (lo que vence primero, arriba), después
   // por método de pago y por nombre. Los que no tienen fecha van al final.
@@ -266,6 +278,24 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
                 Fecha
               </label>
               <FechaInput id="i-fecha" name="fecha_aplicacion" tamano="base" required />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="i-reemplaza">
+                Reemplaza a (opcional)
+              </label>
+              <select id="i-reemplaza" name="reemplaza_template_id" className="field">
+                <option value="">No reemplaza a ningún ingreso mensual</option>
+                {(plantillasIngreso ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nombre}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-ink-400">
+                Para un ingreso mensual que este mes llega en otra fecha (ej. el salario de diciembre
+                cobrado el 11/12): ese ciclo no se genera el de la plantilla. Si la fecha es futura y
+                lo confirmás ahora, queda reservado en el fondo hasta esa fecha.
+              </p>
             </div>
             <div className="sm:col-span-2">
               <button className="btn-primary w-full sm:w-auto">Agregar ingreso</button>

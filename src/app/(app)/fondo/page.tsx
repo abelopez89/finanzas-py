@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getCurrentAccountId } from '@/lib/supabase/account';
-import { calcularSaldoFondo } from '@/lib/fund';
+import { calcularSaldoFondo, saldoConReservas } from '@/lib/fund';
 import { getMovimientosUnificados, SIN_CATEGORIA, type FiltrosMovimientos } from '@/lib/movimientos';
 import { toISODate, getPeriodosAnteriores, formatPeriodoCorto, formatFechaDMA } from '@/lib/period';
 import { construirExtractoMensual, construirBufferExtracto } from '@/lib/extractoMensual';
@@ -15,6 +15,7 @@ import ChequeosHistorial from '@/components/ChequeosHistorial';
 import Paginador from '@/components/ui/Paginador';
 import FiltrosPanel from '@/components/ui/FiltrosPanel';
 import SeccionPlegable from '@/components/ui/SeccionPlegable';
+import SaldoReservado from '@/components/ui/SaldoReservado';
 import { PageHeader, Section, Aviso } from '@/components/ui/Layout';
 import { revalidatePath } from 'next/cache';
 import { updateCategoriaMovimiento } from '@/lib/actions/entries';
@@ -35,6 +36,9 @@ async function registrarChequeoSaldo(formData: FormData) {
     .select('tipo, monto')
     .eq('account_id', accountId);
 
+  // Contra el TOTAL, reservado incluido: un ingreso reservado (fechado a
+  // futuro) ya está físicamente en la cuenta, y dejarlo afuera haría que la
+  // diferencia se anotara como un interés que no existe.
   const saldoEsperado = calcularSaldoFondo(movimientos ?? []);
   const interesCalculado = montoInformado - saldoEsperado;
 
@@ -184,7 +188,10 @@ export default async function FondoPage({
       .eq('estado', 'rescatado'),
   ]);
 
-  const saldoActual = calcularSaldoFondo(movimientosFondo ?? []);
+  // saldoActual es el total físico (conciliación de abajo); el número grande
+  // muestra el disponible, con lo reservado aparte.
+  const saldo = saldoConReservas(movimientosFondo ?? [], toISODate(new Date()));
+  const saldoActual = saldo.total;
   const totalGastos = movimientos.filter((m) => m.tipo === 'Gasto').reduce((a, m) => a + m.monto, 0);
   const totalIngresos = movimientos
     .filter((m) => m.tipo === 'Ingreso')
@@ -235,11 +242,14 @@ export default async function FondoPage({
 
       {/* ---------- Saldo ---------- */}
       <section className="mb-6 overflow-hidden rounded-card bg-ink px-5 py-5 text-white sm:px-6">
-        <p className="text-[11px] uppercase tracking-[0.14em] text-ink-300">Saldo actual</p>
+        <p className="text-[11px] uppercase tracking-[0.14em] text-ink-300">
+          {saldo.reservado !== 0 ? 'Saldo disponible' : 'Saldo actual'}
+        </p>
         <p className="mt-1.5 font-mono text-[32px] font-semibold leading-none tracking-tight sm:text-[38px]">
           <span className="mr-2 text-[0.5em] font-normal text-ink-300">₲</span>
-          {new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(Math.round(saldoActual))}
+          {new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(Math.round(saldo.disponible))}
         </p>
+        <SaldoReservado saldo={saldo} />
       </section>
 
       {/* ---------- Registrar saldo real / interés ----------

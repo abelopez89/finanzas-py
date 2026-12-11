@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/Layout';
 import { IconPapelera } from '@/components/ui/Icons';
 import AvisoFinDeSemana from '@/components/ui/AvisoFinDeSemana';
 import NombreEditable from '@/components/ui/NombreEditable';
-import { estaVencido, estaPorVencer, diasParaVencer, formatFechaDMA } from '@/lib/period';
+import { estaVencido, estaPorVencer, diasParaVencer, formatFechaDMA, toISODate } from '@/lib/period';
 import { useFilasOptimistas, datosDe, type AccionServidor } from '@/components/useFilasOptimistas';
 
 type Metodo = { id: string; nombre: string };
@@ -35,6 +35,24 @@ function vencido(it: Extra, esGasto: boolean) {
 
 function porVencer(it: Extra, esGasto: boolean) {
   return esGasto && it.estado === 'pendiente' && estaPorVencer(it.periodo, it.dia);
+}
+
+/** Ingreso confirmado con fecha futura: ya está en el fondo, pero reservado
+ *  hasta esa fecha (ver saldoConReservas en src/lib/fund.ts). */
+function reservado(it: Extra, esGasto: boolean) {
+  return !esGasto && it.estado === 'confirmado' && !!it.fecha && it.fecha > toISODate(new Date());
+}
+
+/** Va justo después de la fecha, que ya dice hasta cuándo. */
+function EtiquetaReservado() {
+  return (
+    <span
+      className="whitespace-nowrap font-medium text-ochre-700"
+      title="Ya está en el fondo, pero se aplica recién en esa fecha"
+    >
+      {' · '}reservado
+    </span>
+  );
 }
 
 function EtiquetaVencido() {
@@ -346,6 +364,7 @@ export default function ExtrasList({
                     {it.fecha ? formatFechaDMA(it.fecha) : '—'}
                     {esGasto && it.metodoNombre && ` · ${it.metodoNombre}`}
                     {esGasto && it.estado === 'pendiente' && <AvisoFinDeSemana fechaISO={it.fecha} />}
+                    {reservado(it, esGasto) && <EtiquetaReservado />}
                   </p>
                   {(vencido(it, esGasto) || porVencer(it, esGasto)) && (
                     <div className="mt-1.5">
@@ -472,6 +491,7 @@ export default function ExtrasList({
                   {it.estado !== 'pendiente' ? (
                     <span className="whitespace-nowrap text-ink-500">
                       {it.fecha ? formatFechaDMA(it.fecha) : '—'} · <Money value={it.monto} className="text-ink" />
+                      {reservado(it, esGasto) && <EtiquetaReservado />}
                     </span>
                   ) : (
                     <CamposEdicion it={it} />

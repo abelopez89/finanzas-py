@@ -1,5 +1,5 @@
-import { fechaDeEntry, toISODate } from '@/lib/period';
-import { calcularSaldoFondo } from '@/lib/fund';
+import { fechaDeEntry, formatFechaDMA, toISODate } from '@/lib/period';
+import { saldoConReservas } from '@/lib/fund';
 import { escapeHtml } from '@/lib/telegram';
 import { obtenerPendientesSalario } from '@/lib/salario';
 
@@ -45,13 +45,14 @@ export async function construirAvisoDiario(
       .select('nombre, monto, estado, dia, periodo, es_extra, fecha_vencimiento, payment_methods(nombre)')
       .eq('account_id', accountId)
       .neq('estado', 'pagado'),
-    supabase.from('fund_movements').select('tipo, monto').eq('account_id', accountId),
+    supabase.from('fund_movements').select('tipo, monto, fecha').eq('account_id', accountId),
     // Mismo cliente que llegó por parámetro: desde el cron es el de service
     // role, sin sesión (ver nota en construirResumenSalarios).
     obtenerPendientesSalario(supabase, accountId),
   ]);
 
-  const saldo = calcularSaldoFondo(movimientos ?? []);
+  // Disponible, con lo reservado para el ciclo que viene aparte (fund.ts).
+  const saldo = saldoConReservas(movimientos ?? [], hoyISO);
 
   // Fecha real de cada gasto: los extras la tienen explícita, los regulares
   // se derivan del período (ciclo 27-26) y el día.
@@ -146,7 +147,13 @@ export async function construirAvisoDiario(
     );
   }
 
-  bloques.push(`\n🏦 Saldo del fondo: <b>${fmtGs(saldo)}</b>`);
+  bloques.push(
+    `\n🏦 Saldo del fondo: <b>${fmtGs(saldo.disponible)}</b>` +
+      (saldo.reservado !== 0
+        ? `\n+ ${fmtGs(saldo.reservado)} reservado` +
+          (saldo.proximaLiberacionISO ? ` (se aplica desde el ${formatFechaDMA(saldo.proximaLiberacionISO)})` : '')
+        : '')
+  );
 
   return bloques.join('\n');
 }
