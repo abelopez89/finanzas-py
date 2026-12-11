@@ -339,3 +339,41 @@ aviso: la fecha se corrige a mano.
   la generación (vigencias, omisiones, préstamos en cuotas terminados); si
   el gasto ya existe, usa su día real. Suma los extras pendientes del
   período. Si no hay ninguno, no se manda nada.
+
+---
+
+## Ingreso cobrado antes de tiempo: reservado hasta su fecha (ej. salario de diciembre)
+
+Caso típico, todos los años: el salario de diciembre se cobra antes (ej.
+11/12, junto con el aguinaldo), pero es para los gastos del ciclo que
+arranca el 27/12. Tiene que estar en el fondo sin aparecer como plata
+disponible para diciembre.
+
+### Cómo cargarlo (receta)
+
+1. **Extras → Nuevo ingreso extra**: nombre (ej. "Salario diciembre"), monto,
+   **fecha = 27/12** (el día en que se aplica, no el del cobro) y en
+   **Reemplaza a** elegir la plantilla del salario ("Salario Abel").
+2. **Confirmarlo** el día que la plata entra al fondo (ej. 11/12). Como su
+   fecha es futura, el movimiento del fondo queda fechado el 27/12 y hasta
+   entonces se ve como **reservado**.
+3. El aguinaldo, como siempre: ingreso extra con su fecha.
+4. Descuentos de salario (préstamos, etc.) debitados el 11/12: aparecen
+   pendientes recién el 27/12 (ciclo de enero); marcarlos pagados ese día
+   con fecha de pago **11/12**.
+
+### Qué hace la app
+
+- **Reemplaza a**: anota una omisión de esa plantilla en ese ciclo, así la
+  generación del 27/12 no crea el salario regular (no se duplica). Si ya
+  estaba generado y pendiente, lo borra.
+- **Saldo**: Fondo, Dashboard y el aviso de Telegram muestran el saldo
+  **disponible** y aparte lo **reservado** ("se aplica desde el 27/12").
+  Ese día pasa solo a disponible.
+- **Registrar saldo real** compara contra el **total** (disponible +
+  reservado), porque la plata ya está en la cuenta: no se anota un interés
+  falso.
+- **Previsiones** arranca del disponible y suma lo reservado en el ciclo en
+  que se aplica; además ya no proyecta las plantillas omitidas/reemplazadas
+  en ciclos futuros.
+- **Fix**: confirmar o revertir un ingreso extra ya no le pisa/borra su fecha.

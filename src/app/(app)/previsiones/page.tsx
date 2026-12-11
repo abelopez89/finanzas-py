@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getCurrentAccountId } from '@/lib/supabase/account';
-import { calcularSaldoFondo } from '@/lib/fund';
+import { saldoConReservas } from '@/lib/fund';
 import {
   getInicioPeriodoActual,
   getPeriodosSiguientes,
@@ -38,8 +38,9 @@ export default async function PrevisionesPage() {
     { data: extrasIngresoFuturos },
     { data: vigenciasGasto },
     { data: vigenciasIngreso },
+    { data: omisionesFuturas },
   ] = await Promise.all([
-    supabase.from('fund_movements').select('tipo, monto').eq('account_id', accountId),
+    supabase.from('fund_movements').select('tipo, monto, fecha').eq('account_id', accountId),
     // No solo el período vigente: un gasto/ingreso que quedó pendiente de
     // un período anterior (nunca se rescató/pagó/confirmó, así que nunca
     // impactó fund_movements) igual va a salir/entrar del fondo en algún
@@ -79,9 +80,36 @@ export default async function PrevisionesPage() {
       .gt('periodo', periodoActualISO),
     supabase.from('expense_template_vigencias').select('*').eq('account_id', accountId),
     supabase.from('income_template_vigencias').select('*').eq('account_id', accountId),
+    // Plantillas borradas o reemplazadas en un período futuro (ej. el salario
+    // de enero reemplazado por el cobrado antes, en diciembre): la proyección
+    // no las tiene que sumar, o el ingreso cuenta dos veces.
+    supabase
+      .from('entry_omisiones')
+      .select('tipo, template_id, periodo')
+      .eq('account_id', accountId)
+      .gt('periodo', periodoActualISO),
   ]);
 
-  const saldoActual = calcularSaldoFondo(movimientos ?? []);
+  // Lo reservado (ingresos confirmados con fecha futura, ver fund.ts) no es
+  // plata del ciclo actual: el saldo de partida es el disponible, y cada
+  // reserva suma en el ciclo en que se aplica.
+  const hoyISO = toISODate(new Date());
+  const saldoActual = saldoConReservas(movimientos ?? [], hoyISO).disponible;
+  const reservadoPorPeriodo = new Map<string, number>();
+  for (const m of movimientos ?? []) {
+    if (m.fecha <= hoyISO) continue;
+    const key = toISODate(getInicioPeriodoActual(new Date(`${m.fecha}T00:00:00Z`)));
+    const monto = m.tipo === 'egreso' ? -Number(m.monto) : Number(m.monto);
+    reservadoPorPeriodo.set(key, (reservadoPorPeriodo.get(key) ?? 0) + monto);
+  }
+  const reservadoActual = reservadoPorPeriodo.get(periodoActualISO) ?? 0;
+
+  const omitidas = new Set(
+    (omisionesFuturas ?? []).map((o) => `${o.tipo}|${o.template_id}|${o.periodo}`)
+  );
+  const sinOmitidas =
+    (tipo: 'gasto' | 'ingreso', periodoISO: string) => (t: { id: string }) =>
+      !omitidas.has(`${tipo}|${t.id}|${periodoISO}`);
   const gastosPendientes = (gastosPendientesActual ?? []).reduce((a, g) => a + Number(g.monto), 0);
   const ingresosPendientes = (ingresosPendientesActual ?? []).reduce((a, i) => a + Number(i.monto), 0);
   // Totales por período, resolviendo la vigencia de cada plantilla en ese
@@ -106,17 +134,18 @@ export default async function PrevisionesPage() {
 
   // Se llama una vez por período futuro, en orden: va avanzando las cuotas.
   const totalGastosEn = (periodoISO: string) =>
-    plantillasVigentes(gastoTemplates ?? [], vigenciasGasto ?? [], periodoISO).reduce((a, t) => {
+    plantillasVigentes(gastoTemplates ?? [], vigenciasGasto ?? [], periodoISO)
+      .filter(sinOmitidas('gasto', periodoISO))
+      .reduce((a, t) => {
       if (!tieneCuotas(t)) return a + t.montoVigente;
       const numero = proximaCuota.get(t.id) ?? 1;
       proximaCuota.set(t.id, numero + 1);
       return numero <= Number(t.cuotas_total) ? a + t.montoVigente : a;
     }, 0);
   const totalIngresosEn = (periodoISO: string) =>
-    plantillasVigentes(ingresoTemplates ?? [], vigenciasIngreso ?? [], periodoISO).reduce(
-      (a, t) => a + t.montoVigente,
-      0
-    );
+    plantillasVigentes(ingresoTemplates ?? [], vigenciasIngreso ?? [], periodoISO)
+      .filter(sinOmitidas('ingreso', periodoISO))
+      .reduce((a, t) => a + t.montoVigente, 0);
 
   const extraGastoPorPeriodo = new Map<string, number>();
   for (const e of extrasGastoFuturos ?? []) {
@@ -132,21 +161,22 @@ export default async function PrevisionesPage() {
 
   // Saldo al cierre del período vigente: lo confirmado, menos lo pendiente
   // de rescatar/pagar, más lo que falta confirmar de ingresos.
-  const saldoFinPeriodoActual = saldoActual - gastosPendientes + ingresosPendientes;
+  const saldoFinPeriodoActual = saldoActual - gastosPendientes + ingresosPendientes + reservadoActual;
 
   const filas: FilaPrevision[] = [
     {
       periodoISO: periodoActualISO,
       label: 'Actual',
       labelLargo: formatPeriodoLabel(periodoActual),
-      ingresos: ingresosPendientes,
+      ingresos: ingresosPendientes + reservadoActual,
       gastos: gastosPendientes,
       tieneExtra: false,
     },
     ...periodosFuturos.map((p) => {
       const key = toISODate(p);
       const extraGastos = extraGastoPorPeriodo.get(key) ?? 0;
-      const extraIngresos = extraIngresoPorPeriodo.get(key) ?? 0;
+      const extraIngresos =
+        (extraIngresoPorPeriodo.get(key) ?? 0) + (reservadoPorPeriodo.get(key) ?? 0);
       return {
         periodoISO: key,
         label: formatPeriodoCorto(p),

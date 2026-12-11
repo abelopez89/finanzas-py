@@ -177,6 +177,14 @@ movimiento. Mismo patrón simétrico para ingresos con `confirmado`. Cualquier
 cambio de estado que toque el fondo debe revalidar también `/` y `/fondo`
 además de la página de origen (ver `revalidarMesActual` en `entries.ts`).
 
+Excepción deliberada: un ingreso **extra** con fecha futura que se confirma
+antes (ej. el salario de diciembre cobrado el 11/12 pero para el ciclo que
+arranca el 27/12) entra a `fund_movements` fechado en SU fecha, y hasta
+entonces cuenta como **reservado**, no disponible (`saldoConReservas` en
+`src/lib/fund.ts`). Los saldos que se muestran usan el disponible; la
+comparación contra el saldo del banco (registrar saldo real) usa el total,
+porque esa plata ya está en la cuenta. Ver la receta en el README.
+
 ### Funciones compartidas entre página y cron: el cliente de Supabase se recibe por parámetro
 
 Dos veces en este repo una función de `src/lib/` se armó llamando adentro a

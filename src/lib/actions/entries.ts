@@ -143,18 +143,12 @@ export async function cambiarEstadoIngreso(formData: FormData) {
 
   const supabase = createSupabaseServerClient();
   const hoy = new Date().toISOString().slice(0, 10);
-  const fecha = fechaElegida || hoy;
 
-  const [{ data: entry }, { data: existente }] = await Promise.all([
+  const [{ data: actual }, { data: existente }] = await Promise.all([
     supabase
       .from('income_entries')
-      .update({
-        estado: nuevoEstado,
-        fecha_aplicacion: nuevoEstado === 'confirmado' ? fecha : null,
-        updated_at: new Date().toISOString(),
-      })
+      .select('id, account_id, monto, nombre, es_extra, fecha_aplicacion')
       .eq('id', id)
-      .select('id, account_id, monto, nombre')
       .maybeSingle(),
     supabase
       .from('fund_movements')
@@ -163,7 +157,42 @@ export async function cambiarEstadoIngreso(formData: FormData) {
       .eq('referencia_id', id)
       .maybeSingle(),
   ]);
+  if (!actual) return;
 
+  // Un extra con fecha futura (ej. el salario de diciembre que se cobra el
+  // 11/12 pero es para el ciclo que arranca el 27/12) entra al fondo
+  // fechado en SU día: hasta entonces se ve como reservado y no como
+  // disponible (ver saldoConReservas en fund.ts). El resto, como siempre,
+  // en la fecha elegida o hoy.
+  const fechaFutura =
+    actual.es_extra && actual.fecha_aplicacion && actual.fecha_aplicacion > hoy
+      ? actual.fecha_aplicacion
+      : null;
+  const fecha = fechaElegida || fechaFutura || hoy;
+
+  // En un extra, fecha_aplicacion es SU fecha (la que eligió el usuario):
+  // antes se pisaba con la de confirmación y se borraba al revertir, y el
+  // extra quedaba sin fecha. En un regular sigue siendo la fecha de
+  // confirmación.
+  const nuevaFechaAplicacion = actual.es_extra
+    ? nuevoEstado === 'confirmado'
+      ? fecha
+      : actual.fecha_aplicacion
+    : nuevoEstado === 'confirmado'
+      ? fecha
+      : null;
+
+  const { data: entry, error } = await supabase
+    .from('income_entries')
+    .update({
+      estado: nuevoEstado,
+      fecha_aplicacion: nuevaFechaAplicacion,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select('id, account_id, monto, nombre')
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo cambiar el estado del ingreso: ${error.message}`);
   if (!entry) return;
 
   if (nuevoEstado === 'confirmado') {
@@ -401,19 +430,46 @@ export async function addIncomeExtra(formData: FormData) {
   const nombre = String(formData.get('nombre') ?? '').trim();
   const monto = Number(formData.get('monto')) || 0;
   const fecha_aplicacion = String(formData.get('fecha_aplicacion') ?? '');
+  const reemplazaTemplateId = String(formData.get('reemplaza_template_id') || '') || null;
   if (!nombre || !fecha_aplicacion) return;
 
+  const periodo = toISODate(getInicioPeriodoActual(new Date(`${fecha_aplicacion}T00:00:00Z`)));
   const supabase = createSupabaseServerClient();
-  await supabase.from('income_entries').insert({
+  const { error } = await supabase.from('income_entries').insert({
     account_id: accountId,
     es_extra: true,
     nombre,
-    periodo: toISODate(getInicioPeriodoActual(new Date(`${fecha_aplicacion}T00:00:00Z`))),
+    periodo,
     dia: diaDeFecha(fecha_aplicacion),
     monto,
     fecha_aplicacion,
     estado: 'pendiente',
   });
+  if (error) throw new Error(`No se pudo agregar el ingreso: ${error.message}`);
+
+  // "Reemplaza a" una plantilla: este extra ocupa el lugar del ingreso
+  // regular de ese período (ej. el salario de diciembre cobrado antes, que
+  // reemplaza al "Salario" del ciclo que arranca el 27/12). Se anota como
+  // omisión para que la generación de ese período no lo cree de nuevo, el
+  // mismo mecanismo que usa el borrado a mano. Si ya estaba generado y
+  // sigue pendiente, se borra; uno ya confirmado no se toca.
+  if (reemplazaTemplateId) {
+    await Promise.all([
+      supabase.from('entry_omisiones').upsert(
+        { account_id: accountId, tipo: 'ingreso', template_id: reemplazaTemplateId, periodo },
+        { onConflict: 'account_id,tipo,template_id,periodo' }
+      ),
+      supabase
+        .from('income_entries')
+        .delete()
+        .eq('account_id', accountId)
+        .eq('template_id', reemplazaTemplateId)
+        .eq('periodo', periodo)
+        .eq('estado', 'pendiente'),
+    ]);
+    revalidatePath('/mes-actual');
+  }
+
   revalidatePath('/extras');
   revalidatePath('/previsiones');
 }

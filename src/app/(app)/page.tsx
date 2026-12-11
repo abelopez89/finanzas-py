@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getCurrentAccountId } from '@/lib/supabase/account';
-import { calcularSaldoFondo } from '@/lib/fund';
+import { saldoConReservas } from '@/lib/fund';
+import SaldoReservado from '@/components/ui/SaldoReservado';
 import {
   getInicioPeriodoActual,
   getPeriodosAnteriores,
@@ -83,7 +84,9 @@ export default async function DashboardPage() {
     obtenerPendientesSalario(supabase, accountId, periodoActualISO),
   ]);
 
-  const saldoActual = calcularSaldoFondo(movimientos ?? []);
+  // Disponible: sin lo reservado para el ciclo que viene (ver fund.ts).
+  const saldo = saldoConReservas(movimientos ?? [], hoyISO);
+  const saldoActual = saldo.disponible;
 
   const pendientesOrdenados = [...(pendientes ?? [])].sort(
     (a, b) => ordenDiaPeriodo(a.dia) - ordenDiaPeriodo(b.dia)
@@ -195,6 +198,7 @@ export default async function DashboardPage() {
             Math.round(saldoActual)
           )}
         </p>
+        <SaldoReservado saldo={saldo} />
         <p className="mt-3 text-[13px] text-ink-300">{formatPeriodoLabel(periodoActual)}</p>
       </section>
 
