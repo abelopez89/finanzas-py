@@ -15,9 +15,10 @@ cualquier duda sobre si algo cae acá dentro, preguntar antes de actuar.
   (`finanzas_py.tabla`), incluso cuando el `search_path` lo haría innecesario.
 - **NUNCA** editar `schema.sql` ni un `.sql` ya corrido en producción.
   Siempre un archivo nuevo e idempotente.
-- `SUPABASE_SERVICE_ROLE_KEY` solo en código server-to-server del cron.
-  Nunca en un Client Component ni en ninguna variable con prefijo
-  `NEXT_PUBLIC_`.
+- `SUPABASE_SERVICE_ROLE_KEY` solo en código server-to-server: el cron y
+  `/api/avisos/credito-banco` (excepción autorizada por el dueño del repo,
+  ver "Notificaciones push"). Nunca en un Client Component ni en ninguna
+  variable con prefijo `NEXT_PUBLIC_`.
 - No commitear secretos, tokens ni credenciales reales. `.env.example` lleva
   solo nombres de variables, nunca valores.
 
@@ -390,7 +391,8 @@ comentarios descriptivos genéricos.
 
 Ver `.env.example`: credenciales de Supabase (`NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` — esta última
-solo se usa server-to-server para el cron, nunca debe llegar al cliente),
+solo se usa server-to-server, en el cron y en el aviso de créditos del
+banco, nunca debe llegar al cliente),
 `TELEGRAM_BOT_TOKEN`, `CRON_SECRET` (protege `/api/cron/*`) y las claves
 VAPID de las notificaciones push (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
 `VAPID_PRIVATE_KEY` —secreta—, `VAPID_SUBJECT`).
