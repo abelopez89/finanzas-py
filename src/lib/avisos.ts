@@ -148,10 +148,11 @@ export async function construirAvisoDiario(
   }
 
   bloques.push(
-    `\n🏦 Saldo del fondo: <b>${fmtGs(saldo.disponible)}</b>` +
+    `\n🏦 Saldo del fondo: <b>${fmtGs(saldo.total)}</b>` +
       (saldo.reservado !== 0
-        ? `\n+ ${fmtGs(saldo.reservado)} reservado` +
-          (saldo.proximaLiberacionISO ? ` (se aplica desde el ${formatFechaDMA(saldo.proximaLiberacionISO)})` : '')
+        ? `\n🔒 ${fmtGs(saldo.reservado)} bloqueado` +
+          (saldo.proximaLiberacionISO ? ` hasta el ${formatFechaDMA(saldo.proximaLiberacionISO)}` : '') +
+          `\nDisponible para usar: <b>${fmtGs(saldo.disponible)}</b>`
         : '')
   );
 

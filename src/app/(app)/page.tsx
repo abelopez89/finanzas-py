@@ -84,9 +84,10 @@ export default async function DashboardPage() {
     obtenerPendientesSalario(supabase, accountId, periodoActualISO),
   ]);
 
-  // Disponible: sin lo reservado para el ciclo que viene (ver fund.ts).
+  // El número grande es el total (lo que hay en el fondo); lo bloqueado
+  // hasta su fecha se avisa aparte, con el disponible (ver fund.ts).
   const saldo = saldoConReservas(movimientos ?? [], hoyISO);
-  const saldoActual = saldo.disponible;
+  const saldoActual = saldo.total;
 
   const pendientesOrdenados = [...(pendientes ?? [])].sort(
     (a, b) => ordenDiaPeriodo(a.dia) - ordenDiaPeriodo(b.dia)

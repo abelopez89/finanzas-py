@@ -90,11 +90,14 @@ export default async function PrevisionesPage() {
       .gt('periodo', periodoActualISO),
   ]);
 
-  // Lo reservado (ingresos confirmados con fecha futura, ver fund.ts) no es
-  // plata del ciclo actual: el saldo de partida es el disponible, y cada
-  // reserva suma en el ciclo en que se aplica.
+  // Lo bloqueado (ingresos confirmados con fecha futura, ver fund.ts) ya
+  // está en el fondo: el saldo de partida es el total, a pedido del usuario,
+  // y no se vuelve a sumar en el ciclo en que se libera. Solo se informa:
+  // cuánto sigue bloqueado al cierre del ciclo actual y en qué ciclo se
+  // libera, para no gastarlo antes de tiempo.
   const hoyISO = toISODate(new Date());
-  const saldoActual = saldoConReservas(movimientos ?? [], hoyISO).disponible;
+  const saldoHoy = saldoConReservas(movimientos ?? [], hoyISO);
+  const saldoActual = saldoHoy.total;
   const reservadoPorPeriodo = new Map<string, number>();
   for (const m of movimientos ?? []) {
     if (m.fecha <= hoyISO) continue;
@@ -102,7 +105,10 @@ export default async function PrevisionesPage() {
     const monto = m.tipo === 'egreso' ? -Number(m.monto) : Number(m.monto);
     reservadoPorPeriodo.set(key, (reservadoPorPeriodo.get(key) ?? 0) + monto);
   }
-  const reservadoActual = reservadoPorPeriodo.get(periodoActualISO) ?? 0;
+  // Lo que se libera dentro del ciclo actual ya no está bloqueado al cierre.
+  const bloqueadoAlCierre = Array.from(reservadoPorPeriodo.entries())
+    .filter(([k]) => k > periodoActualISO)
+    .reduce((a, [, v]) => a + v, 0);
 
   const omitidas = new Set(
     (omisionesFuturas ?? []).map((o) => `${o.tipo}|${o.template_id}|${o.periodo}`)
@@ -161,22 +167,22 @@ export default async function PrevisionesPage() {
 
   // Saldo al cierre del período vigente: lo confirmado, menos lo pendiente
   // de rescatar/pagar, más lo que falta confirmar de ingresos.
-  const saldoFinPeriodoActual = saldoActual - gastosPendientes + ingresosPendientes + reservadoActual;
+  const saldoFinPeriodoActual = saldoActual - gastosPendientes + ingresosPendientes;
 
   const filas: FilaPrevision[] = [
     {
       periodoISO: periodoActualISO,
       label: 'Actual',
       labelLargo: formatPeriodoLabel(periodoActual),
-      ingresos: ingresosPendientes + reservadoActual,
+      ingresos: ingresosPendientes,
       gastos: gastosPendientes,
       tieneExtra: false,
+      bloqueado: bloqueadoAlCierre,
     },
     ...periodosFuturos.map((p) => {
       const key = toISODate(p);
       const extraGastos = extraGastoPorPeriodo.get(key) ?? 0;
-      const extraIngresos =
-        (extraIngresoPorPeriodo.get(key) ?? 0) + (reservadoPorPeriodo.get(key) ?? 0);
+      const extraIngresos = extraIngresoPorPeriodo.get(key) ?? 0;
       return {
         periodoISO: key,
         label: formatPeriodoCorto(p),
@@ -184,6 +190,7 @@ export default async function PrevisionesPage() {
         ingresos: totalIngresosEn(key) + extraIngresos,
         gastos: totalGastosEn(key) + extraGastos,
         tieneExtra: extraGastos > 0 || extraIngresos > 0,
+        seLibera: reservadoPorPeriodo.get(key) ?? 0,
       };
     }),
   ];
@@ -198,6 +205,8 @@ export default async function PrevisionesPage() {
         filas={filas}
         saldoInicialProyeccion={saldoFinPeriodoActual}
         saldoHoy={saldoActual}
+        bloqueadoHoy={saldoHoy.reservado}
+        bloqueadoHasta={saldoHoy.proximaLiberacionISO}
       />
     </div>
   );

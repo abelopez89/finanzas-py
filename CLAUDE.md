@@ -181,10 +181,12 @@ además de la página de origen (ver `revalidarMesActual` en `entries.ts`).
 Excepción deliberada: un ingreso **extra** con fecha futura que se confirma
 antes (ej. el salario de diciembre cobrado el 11/12 pero para el ciclo que
 arranca el 27/12) entra a `fund_movements` fechado en SU fecha, y hasta
-entonces cuenta como **reservado**, no disponible (`saldoConReservas` en
-`src/lib/fund.ts`). Los saldos que se muestran usan el disponible; la
-comparación contra el saldo del banco (registrar saldo real) usa el total,
-porque esa plata ya está en la cuenta. Ver la receta en el README.
+entonces cuenta como **bloqueado**, no disponible (`saldoConReservas` en
+`src/lib/fund.ts`). A pedido del usuario, los saldos que se muestran
+(Fondo, Dashboard, Telegram, Previsiones) son el **total**, con lo bloqueado
+y el disponible avisados aparte (`SaldoReservado`); Previsiones arranca del
+total y no vuelve a sumar lo bloqueado cuando se libera. Registrar saldo
+real también compara contra el total. Ver la receta en el README.
 
 ### Funciones compartidas entre página y cron: el cliente de Supabase se recibe por parámetro
 

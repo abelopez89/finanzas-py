@@ -2,12 +2,13 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getCurrentAccountId } from '@/lib/supabase/account';
 import MontoInput from '@/components/MontoInput';
 import FechaInput from '@/components/FechaInput';
+import AvisoReemplazo from '@/components/AvisoReemplazo';
 import ExtrasList from '@/components/ExtrasList';
 import NuevoPanel from '@/components/ui/NuevoPanel';
 import FormularioAlta from '@/components/ui/FormularioAlta';
 import FiltrosPanel from '@/components/ui/FiltrosPanel';
 import { PageHeader, Section, Aviso } from '@/components/ui/Layout';
-import { estaVencido } from '@/lib/period';
+import { estaVencido, getInicioPeriodoActual, toISODate } from '@/lib/period';
 import {
   addExpenseExtra,
   addIncomeExtra,
@@ -64,6 +65,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
     { data: gastos },
     { data: ingresos },
     { data: plantillasIngreso },
+    { data: ingresosPlantillaConfirmados },
   ] = accountId
     ? await Promise.all([
         supabase.from('payment_methods').select('*').eq('account_id', accountId).eq('activo', true),
@@ -76,8 +78,24 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
           .eq('account_id', accountId)
           .eq('activo', true)
           .order('nombre'),
+        // Para AvisoReemplazo: ingresos de plantilla ya confirmados desde el
+        // ciclo actual, que un «Reemplaza a» ya no puede reemplazar.
+        supabase
+          .from('income_entries')
+          .select('template_id, periodo')
+          .eq('account_id', accountId)
+          .eq('estado', 'confirmado')
+          .not('template_id', 'is', null)
+          .gte('periodo', toISODate(getInicioPeriodoActual())),
       ])
-    : [{ data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }];
+    : [
+        { data: [] as any[] },
+        { data: [] as any[] },
+        { data: [] as any[] },
+        { data: [] as any[] },
+        { data: [] as any[] },
+        { data: [] as any[] },
+      ];
 
   // Orden: por fecha ascendente (lo que vence primero, arriba), después
   // por método de pago y por nombre. Los que no tienen fecha van al final.
@@ -292,10 +310,17 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
                 ))}
               </select>
               <p className="mt-1 text-xs text-ink-400">
-                Para un ingreso mensual que este mes llega en otra fecha (ej. el salario de diciembre
-                cobrado el 11/12): ese ciclo no se genera el de la plantilla. Si la fecha es futura y
-                lo confirmás ahora, queda reservado en el fondo hasta esa fecha.
+                Para un ingreso mensual que este mes llega antes (ej. el salario cobrado el 11/12
+                pero que es para el ciclo que arranca el 27/12): poné como fecha el día en que se usa
+                (27/12), no el del cobro. Ese ciclo no se genera el de la plantilla, y si lo confirmás
+                ahora queda en el fondo, bloqueado hasta esa fecha.
               </p>
+              <AvisoReemplazo
+                confirmados={(ingresosPlantillaConfirmados ?? []).map(
+                  (e) => `${e.template_id}|${e.periodo}`
+                )}
+                nombres={Object.fromEntries((plantillasIngreso ?? []).map((t) => [t.id, t.nombre]))}
+              />
             </div>
             <div className="sm:col-span-2">
               <button className="btn-primary w-full sm:w-auto">Agregar ingreso</button>

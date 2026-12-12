@@ -188,8 +188,8 @@ export default async function FondoPage({
       .eq('estado', 'rescatado'),
   ]);
 
-  // saldoActual es el total físico (conciliación de abajo); el número grande
-  // muestra el disponible, con lo reservado aparte.
+  // El número grande es el total físico (el mismo de la conciliación de
+  // abajo); lo bloqueado hasta su fecha y el disponible van aparte.
   const saldo = saldoConReservas(movimientosFondo ?? [], toISODate(new Date()));
   const saldoActual = saldo.total;
   const totalGastos = movimientos.filter((m) => m.tipo === 'Gasto').reduce((a, m) => a + m.monto, 0);
@@ -243,11 +243,11 @@ export default async function FondoPage({
       {/* ---------- Saldo ---------- */}
       <section className="mb-6 overflow-hidden rounded-card bg-ink px-5 py-5 text-white sm:px-6">
         <p className="text-[11px] uppercase tracking-[0.14em] text-ink-300">
-          {saldo.reservado !== 0 ? 'Saldo disponible' : 'Saldo actual'}
+          Saldo actual
         </p>
         <p className="mt-1.5 font-mono text-[32px] font-semibold leading-none tracking-tight sm:text-[38px]">
           <span className="mr-2 text-[0.5em] font-normal text-ink-300">₲</span>
-          {new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(Math.round(saldo.disponible))}
+          {new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 }).format(Math.round(saldo.total))}
         </p>
         <SaldoReservado saldo={saldo} />
       </section>
