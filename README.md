@@ -342,7 +342,7 @@ aviso: la fecha se corrige a mano.
 
 ---
 
-## Ingreso cobrado antes de tiempo: reservado hasta su fecha (ej. salario de diciembre)
+## Ingreso cobrado antes de tiempo: bloqueado hasta su fecha (ej. salario de diciembre)
 
 Caso típico, todos los años: el salario de diciembre se cobra antes (ej.
 11/12, junto con el aguinaldo), pero es para los gastos del ciclo que
@@ -356,7 +356,10 @@ disponible para diciembre.
    **Reemplaza a** elegir la plantilla del salario ("Salario Abel").
 2. **Confirmarlo** el día que la plata entra al fondo (ej. 11/12). Como su
    fecha es futura, el movimiento del fondo queda fechado el 27/12 y hasta
-   entonces se ve como **reservado**.
+   entonces se ve como **bloqueado**. La fecha es la del ciclo en que se
+   usa, **no la del cobro**: con fecha 11/12 el «Reemplaza a» no tiene
+   efecto (el salario de ese ciclo ya estaba confirmado) y el ingreso se
+   cuenta dos veces; el alta lo avisa.
 3. El aguinaldo, como siempre: ingreso extra con su fecha.
 4. Descuentos de salario (préstamos, etc.) debitados el 11/12: aparecen
    pendientes recién el 27/12 (ciclo de enero); marcarlos pagados ese día
@@ -368,14 +371,16 @@ disponible para diciembre.
   generación del 27/12 no crea el salario regular (no se duplica). Si ya
   estaba generado y pendiente, lo borra.
 - **Saldo**: Fondo, Dashboard y el aviso de Telegram muestran el saldo
-  **disponible** y aparte lo **reservado** ("se aplica desde el 27/12").
-  Ese día pasa solo a disponible.
+  **total** (la plata ya está en el fondo) y debajo «🔒 ₲X bloqueado hasta
+  el 27/12 · Disponible para usar ₲Y». Ese día deja de estar bloqueado.
 - **Registrar saldo real** compara contra el **total** (disponible +
-  reservado), porque la plata ya está en la cuenta: no se anota un interés
+  bloqueado), porque la plata ya está en la cuenta: no se anota un interés
   falso.
-- **Previsiones** arranca del disponible y suma lo reservado en el ciclo en
-  que se aplica; además ya no proyecta las plantillas omitidas/reemplazadas
-  en ciclos futuros.
+- **Previsiones** arranca del total (incluye lo bloqueado) y no lo vuelve a
+  sumar cuando se libera: el período actual muestra cuánto sigue bloqueado
+  al cierre y lo disponible (y avisa si lo disponible queda negativo), y el
+  ciclo en que se libera lo indica. Además ya no proyecta las plantillas
+  omitidas/reemplazadas en ciclos futuros.
 - **Fix**: confirmar o revertir un ingreso extra ya no le pisa/borra su fecha.
 
 ## Notificaciones push: aviso de cada crédito del banco

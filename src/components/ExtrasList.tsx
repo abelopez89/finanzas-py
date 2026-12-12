@@ -37,7 +37,7 @@ function porVencer(it: Extra, esGasto: boolean) {
   return esGasto && it.estado === 'pendiente' && estaPorVencer(it.periodo, it.dia);
 }
 
-/** Ingreso confirmado con fecha futura: ya está en el fondo, pero reservado
+/** Ingreso confirmado con fecha futura: ya está en el fondo, pero bloqueado
  *  hasta esa fecha (ver saldoConReservas en src/lib/fund.ts). */
 function reservado(it: Extra, esGasto: boolean) {
   return !esGasto && it.estado === 'confirmado' && !!it.fecha && it.fecha > toISODate(new Date());
@@ -48,9 +48,9 @@ function EtiquetaReservado() {
   return (
     <span
       className="whitespace-nowrap font-medium text-ochre-700"
-      title="Ya está en el fondo, pero se aplica recién en esa fecha"
+      title="Ya está en el fondo, pero no se puede usar hasta esa fecha"
     >
-      {' · '}reservado
+      {' · '}bloqueado
     </span>
   );
 }

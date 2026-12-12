@@ -5,6 +5,10 @@ import LineChartSaldoProyectado from '@/components/LineChartSaldoProyectado';
 import Money from '@/components/ui/Money';
 import MontoInput from '@/components/MontoInput';
 import { Section, Aviso } from '@/components/ui/Layout';
+import { formatFechaDMA } from '@/lib/period';
+
+const nf = new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 });
+const gs = (n: number) => `₲ ${nf.format(Math.round(n))}`;
 
 export type FilaPrevision = {
   periodoISO: string;
@@ -13,6 +17,11 @@ export type FilaPrevision = {
   ingresos: number;
   gastos: number;
   tieneExtra: boolean;
+  /** Plata del fondo que sigue bloqueada al cierre de esta fila (ingreso
+   *  cobrado antes de su fecha): está incluida en el saldo, pero no se usa. */
+  bloqueado?: number;
+  /** Lo bloqueado que se libera en este período (ya sumado al saldo antes). */
+  seLibera?: number;
 };
 
 const TODOS_LOS_PERIODOS = 'todos';
@@ -37,6 +46,8 @@ export default function PrevisionesSimulador({
   filas,
   saldoInicialProyeccion,
   saldoHoy,
+  bloqueadoHoy = 0,
+  bloqueadoHasta = null,
 }: {
   filas: FilaPrevision[];
   /** Saldo proyectado al cierre del período vigente (punto de arranque). */
@@ -44,6 +55,9 @@ export default function PrevisionesSimulador({
   /** Saldo real del fondo hoy, ya con saldo inicial, ingresos confirmados,
    *  rescates e intereses aplicados. */
   saldoHoy: number;
+  /** Parte de saldoHoy bloqueada hasta bloqueadoHasta (ver fund.ts). */
+  bloqueadoHoy?: number;
+  bloqueadoHasta?: string | null;
 }) {
   const [simulaciones, setSimulaciones] = useState<Simulacion[]>([]);
   const [nombre, setNombre] = useState('');
@@ -105,6 +119,12 @@ export default function PrevisionesSimulador({
 
   const chartData = proyeccion.map((f) => ({ periodo: f.label, saldo: f.saldo }));
   const primerNegativo = proyeccion.find((f) => f.saldo < 0);
+  // El saldo incluye lo bloqueado: aunque el total dé positivo, si lo
+  // disponible del período actual queda en negativo se estaría gastando
+  // plata que todavía no se puede usar.
+  const actual = proyeccion[0];
+  const disponibleActualNegativo =
+    !!actual && (actual.bloqueado ?? 0) > 0 && actual.saldo >= 0 && actual.saldo - (actual.bloqueado ?? 0) < 0;
   // Una simulación "todos los períodos" impacta una vez por cada fila
   // proyectada, así que el impacto neto total la cuenta esa cantidad de
   // veces (no una sola, como a las de un período puntual).
@@ -121,6 +141,16 @@ export default function PrevisionesSimulador({
           <Aviso tono="error">
             El saldo proyectado se vuelve negativo en{' '}
             <strong className="font-semibold">{primerNegativo.labelLargo}</strong>.
+          </Aviso>
+        </div>
+      )}
+
+      {disponibleActualNegativo && (
+        <div className="mb-6">
+          <Aviso tono="alerta">
+            Al cierre del período actual lo disponible queda en{' '}
+            <strong className="font-semibold">{gs(actual.saldo - (actual.bloqueado ?? 0))}</strong>: estarías
+            usando plata bloqueada{bloqueadoHasta ? ` hasta el ${formatFechaDMA(bloqueadoHasta)}` : ''}.
           </Aviso>
         </div>
       )}
@@ -285,6 +315,7 @@ export default function PrevisionesSimulador({
               <div>
                 <p className="font-medium text-ink">Saldo del fondo hoy</p>
                 <p className="mt-0.5 text-xs text-ink-400">Punto de partida del cálculo</p>
+                <NotaBloqueadoHoy monto={bloqueadoHoy} hasta={bloqueadoHasta} />
               </div>
               <Money value={saldoHoy} className="font-semibold text-ink" />
             </div>
@@ -306,6 +337,7 @@ export default function PrevisionesSimulador({
                   {idx === 0 && (
                     <p className="mt-0.5 text-xs text-ink-400">Solo lo que falta aplicar</p>
                   )}
+                  <NotaBloqueadoFila fila={f} />
                 </div>
                 <Money
                   value={f.saldo}
@@ -339,6 +371,7 @@ export default function PrevisionesSimulador({
                 <td className="px-4 py-3">
                   <span className="font-medium text-ink">Saldo del fondo hoy</span>
                   <span className="ml-2 text-xs text-ink-400">punto de partida</span>
+                  <NotaBloqueadoHoy monto={bloqueadoHoy} hasta={bloqueadoHasta} />
                 </td>
                 <td className="px-4 py-3" />
                 <td className="px-4 py-3" />
@@ -360,6 +393,7 @@ export default function PrevisionesSimulador({
                     )}
                     {f.tieneExtra && <Etiqueta tono="ochre">extra</Etiqueta>}
                     {f.tieneSimulacion && <Etiqueta tono="ink">simulado</Etiqueta>}
+                    <NotaBloqueadoFila fila={f} />
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Money value={f.ingresos} signo="ingreso" className="text-pine-700" />
@@ -397,6 +431,36 @@ export default function PrevisionesSimulador({
       </div>
     </div>
   );
+}
+
+/** Bajo "Saldo del fondo hoy": cuánto de ese saldo está bloqueado. */
+function NotaBloqueadoHoy({ monto, hasta }: { monto: number; hasta: string | null }) {
+  if (!monto) return null;
+  return (
+    <p className="mt-0.5 text-xs font-medium text-ochre-700">
+      🔒 incluye {gs(monto)} bloqueado{hasta ? ` hasta el ${formatFechaDMA(hasta)}` : ''}
+    </p>
+  );
+}
+
+/** Al cierre del período actual: lo que sigue bloqueado y lo disponible.
+ *  En el período en que se libera: avisa que desde ahí se puede usar. */
+function NotaBloqueadoFila({ fila }: { fila: FilaPrevision & { saldo: number } }) {
+  if (fila.bloqueado) {
+    return (
+      <p className="mt-0.5 text-xs font-medium text-ochre-700">
+        🔒 {gs(fila.bloqueado)} bloqueado · disponible {gs(fila.saldo - fila.bloqueado)}
+      </p>
+    );
+  }
+  if (fila.seLibera) {
+    return (
+      <p className="mt-0.5 text-xs font-medium text-ochre-700">
+        🔓 se liberan {gs(fila.seLibera)} (ya incluidos en el saldo)
+      </p>
+    );
+  }
+  return null;
 }
 
 function Etiqueta({ tono, children }: { tono: 'ochre' | 'ink'; children: React.ReactNode }) {
