@@ -53,5 +53,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|icon|apple-icon).*)'],
+  // manifest.webmanifest y sw.js también quedan afuera: iOS los pide sin
+  // cookies de sesión, y un 307 a /login le impedía instalar la app y
+  // registrar el service worker de las notificaciones push.
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|sw.js).*)'],
 };

@@ -15,9 +15,10 @@ cualquier duda sobre si algo cae acá dentro, preguntar antes de actuar.
   (`finanzas_py.tabla`), incluso cuando el `search_path` lo haría innecesario.
 - **NUNCA** editar `schema.sql` ni un `.sql` ya corrido en producción.
   Siempre un archivo nuevo e idempotente.
-- `SUPABASE_SERVICE_ROLE_KEY` solo en código server-to-server del cron.
-  Nunca en un Client Component ni en ninguna variable con prefijo
-  `NEXT_PUBLIC_`.
+- `SUPABASE_SERVICE_ROLE_KEY` solo en código server-to-server: el cron y
+  `/api/avisos/credito-banco` (excepción autorizada por el dueño del repo,
+  ver "Notificaciones push"). Nunca en un Client Component ni en ninguna
+  variable con prefijo `NEXT_PUBLIC_`.
 - No commitear secretos, tokens ni credenciales reales. `.env.example` lleva
   solo nombres de variables, nunca valores.
 
@@ -365,6 +366,20 @@ botón "Enviar aviso de prueba" (Configuración → Telegram) pasa
 `{ forzar: true }` para saltarse ese corte y poder confirmar la
 configuración del bot aunque no haya nada pendiente.
 
+### Notificaciones push y créditos del banco
+
+`/api/avisos/credito-banco` es el segundo endpoint server-to-server con
+service role, además del cron: lo llama un Google Apps Script desde el
+Gmail del titular, autenticado con una clave por cuenta cuyo hash vive en
+`bank_notice_keys` (el hash resuelve el `account_id`; no pasa por RLS, así
+que todo filtra por esa cuenta). El HTML del correo se interpreta en
+`src/lib/creditoBanco.ts`, no en el script, para poder corregir el formato
+con un deploy. `enviarPush` (`src/lib/push.ts`) recibe el cliente de
+Supabase por parámetro, igual que los avisos de Telegram. En iPhone la push
+solo funciona con la app agregada a la pantalla de inicio: por eso existen
+`src/app/manifest.ts` (display standalone) y `public/sw.js`, ambos fuera
+del matcher del middleware. El service worker no cachea nada a propósito.
+
 ### Comentarios
 
 El código comenta el *por qué*, no el *qué* — sobre todo decisiones de
@@ -376,5 +391,8 @@ comentarios descriptivos genéricos.
 
 Ver `.env.example`: credenciales de Supabase (`NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` — esta última
-solo se usa server-to-server para el cron, nunca debe llegar al cliente),
-`TELEGRAM_BOT_TOKEN` y `CRON_SECRET` (protege `/api/cron/*`).
+solo se usa server-to-server, en el cron y en el aviso de créditos del
+banco, nunca debe llegar al cliente),
+`TELEGRAM_BOT_TOKEN`, `CRON_SECRET` (protege `/api/cron/*`) y las claves
+VAPID de las notificaciones push (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` —secreta—, `VAPID_SUBJECT`).

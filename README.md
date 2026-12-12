@@ -377,3 +377,61 @@ disponible para diciembre.
   que se aplica; además ya no proyecta las plantillas omitidas/reemplazadas
   en ciclos futuros.
 - **Fix**: confirmar o revertir un ingreso extra ya no le pisa/borra su fecha.
+
+## Notificaciones push: aviso de cada crédito del banco
+
+Avisa en el celular de cada usuario de la cuenta, en el momento en que
+Banco GNB acredita un depósito (ej. el rescate del fondo mutuo). El banco
+no expone sus propias push, pero sí manda un correo por cada crédito
+(remitente `noreply@bancognb.com.py`, asunto «Transferencia SPI»): un
+Google Apps Script en el Gmail del titular lo lee cada minuto y se lo pasa
+a la app, que manda la notificación. No toca el fondo ni ningún saldo: es
+solo un aviso.
+
+### PASOS OBLIGATORIOS antes de desplegar esta versión
+
+1. Ejecutar en el SQL Editor de Supabase:
+
+   ```
+   supabase/notificaciones_push.sql
+   ```
+
+   Crea `push_subscriptions`, `bank_notice_keys` y `bank_credit_notices`
+   en `finanzas_py`, con RLS. Es idempotente.
+
+2. Variables de entorno en Vercel (Production y Preview):
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`.
+   No hace falta generarlas a mano: **Configuración → Notificaciones** las
+   muestra listas mientras falten. Cargarlas una sola vez y redeployar;
+   cambiarlas después invalida todos los dispositivos ya activados.
+
+### Puesta en marcha
+
+1. **Cada persona, en su iPhone** (iOS 16.4+): Safari → Compartir →
+   «Agregar a inicio». Abrir la app **desde ese ícono**, iniciar sesión
+   con su Gmail, ir a Configuración → Notificaciones → **Activar
+   notificaciones** y aceptar el permiso. «Enviar prueba» confirma que
+   llega. Apple no permite push en Safari suelto, solo en la app agregada
+   a la pantalla de inicio.
+2. **Una sola vez, el titular de los correos del banco**: en la misma
+   pantalla, **Generar el script** (desde producción, para que apunte a
+   ella), pegarlo en `script.google.com` → Nuevo proyecto, guardar y
+   ejecutar la función `instalar` (pide permiso para leer el Gmail).
+
+### Cómo funciona
+
+- El script guarda la hora del último correo procesado y cada minuto
+  manda a `/api/avisos/credito-banco` el HTML de los correos nuevos del
+  banco. Si la app no responde, no avanza y lo reintenta al minuto
+  siguiente.
+- La app lo autentica con la clave del script (en la base queda solo el
+  hash, y regenerarla invalida la anterior), descarta lo que no es un
+  crédito recibido, extrae comprobante, importe, fecha, quién envió y desde
+  qué banco (`src/lib/creditoBanco.ts`) y avisa a todos los dispositivos de
+  la cuenta. El comprobante se anota en `bank_credit_notices`, así un
+  reintento no avisa dos veces.
+- El formato del correo se interpreta en el servidor, no en el script: si
+  el banco lo cambia, se corrige con un deploy sin tocar la cuenta de
+  Google.
+- Los dispositivos que desactivan el permiso o borran el ícono se limpian
+  solos en el siguiente envío.
