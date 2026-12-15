@@ -42,6 +42,7 @@ mensuales, control del fondo mutuo y previsiones a 12 meses.
 - **Menú simplificado**: Métodos de pago, Categorías y Telegram ahora viven bajo un solo ítem "Configuración" (`/configuracion`, con pestañas internas). El sidebar bajó de 10 a 8 ítems.
 - **Auto-generación en Mes Actual**: al entrar a `/mes-actual`, si el período vigente todavía no tiene movimientos generados desde las plantillas, se crean solos (mismo mecanismo idempotente que el botón manual, que sigue disponible por si se agrega una plantilla nueva después).
 - **Filtros y totales en Mes Actual y Extras**: ambas pantallas ahora tienen filtro por nombre, estado y rango de fechas/días, con el total filtrado mostrado arriba de cada tabla.
+- **Movimientos del fondo por día en el Dashboard**: barras por día del período vigente (27→26), ingresos hacia arriba y egresos hacia abajo, leídas de `fund_movements` (un gasto cuenta el día en que se rescató, no el de su vencimiento). Debajo, los 3 días con más egresos y su peso en el total del período.
 - **Gráfico de categorías en el Dashboard**: torta con la distribución de gastos del período vigente por categoría.
 - **Extracto renombrado a Movimientos** (`/movimientos`): vista unificada de TODOS los gastos e ingresos de la cuenta (regulares y extra), con filtros por nombre/tipo/origen/estado/fecha, totales, y descarga en **Excel** (antes era CSV) reflejando los mismos filtros aplicados.
 

@@ -10,8 +10,14 @@ import {
   formatPeriodoLabel,
   ordenDiaPeriodo,
   fechaDeEntry,
+  getFinPeriodo,
 } from '@/lib/period';
+import { addDays, format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import BarChartIngresosEgresos from '@/components/BarChartIngresosEgresos';
+import BarChartMovimientosDiarios, {
+  type MovimientoDiario,
+} from '@/components/BarChartMovimientosDiarios';
 import CategoriaBarras from '@/components/CategoriaBarras';
 import RescatadoPorMetodo, {
   type GastoRescatado,
@@ -145,6 +151,39 @@ export default async function DashboardPage() {
     const b = buckets.get(toISODate(p)) ?? { ingresos: 0, egresos: 0 };
     return { periodo: formatPeriodoCorto(p), ingresos: b.ingresos, egresos: b.egresos };
   });
+
+  // Movimientos del fondo por día del período vigente (27→26), para ver en
+  // qué días sale la plata. Mismo criterio que el gráfico por período:
+  // todo lo que no es egreso (ingreso, interés, saldo inicial) suma como
+  // ingreso. Se lee de fund_movements, así que un gasto cuenta el día en que
+  // se rescató, no el de su vencimiento.
+  const finPeriodoISO = toISODate(getFinPeriodo(periodoActual));
+  const porDia = new Map<string, { ingresos: number; egresos: number }>();
+  for (const m of movimientos ?? []) {
+    if (m.fecha < periodoActualISO || m.fecha > finPeriodoISO) continue;
+    const d = porDia.get(m.fecha) ?? { ingresos: 0, egresos: 0 };
+    if (m.tipo === 'egreso') d.egresos += Number(m.monto);
+    else d.ingresos += Number(m.monto);
+    porDia.set(m.fecha, d);
+  }
+  const movimientosDiarios: MovimientoDiario[] = [];
+  for (let f = periodoActual; toISODate(f) <= finPeriodoISO; f = addDays(f, 1)) {
+    const iso = toISODate(f);
+    const d = porDia.get(iso) ?? { ingresos: 0, egresos: 0 };
+    movimientosDiarios.push({
+      fechaISO: iso,
+      dia: String(f.getDate()),
+      etiqueta: format(f, 'EEE d/MM', { locale: es }),
+      ingresos: d.ingresos,
+      egresos: -d.egresos,
+    });
+  }
+  const hoyEnPeriodo = movimientosDiarios.find((d) => d.fechaISO === hoyISO);
+  const diasMayorEgreso = movimientosDiarios
+    .filter((d) => d.egresos < 0)
+    .sort((a, b) => a.egresos - b.egresos)
+    .slice(0, 3);
+  const totalEgresosPeriodo = movimientosDiarios.reduce((a, d) => a - d.egresos, 0);
 
   // Gastos del período por categoría
   const categoriaBuckets = new Map<string, number>();
@@ -281,6 +320,43 @@ export default async function DashboardPage() {
       <Section titulo="Ingresos y egresos · últimos 6 períodos">
         <div className="card p-3 sm:p-4">
           <BarChartIngresosEgresos data={chartData} />
+        </div>
+      </Section>
+
+      <Section titulo="Movimientos del fondo por día · período actual">
+        <div className="card p-3 sm:p-4">
+          {porDia.size > 0 ? (
+            <>
+              <BarChartMovimientosDiarios
+                data={movimientosDiarios}
+                hoyDia={hoyEnPeriodo?.dia ?? null}
+              />
+              {diasMayorEgreso.length > 0 && (
+                <div className="mt-4 border-t border-line pt-3">
+                  <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-400">
+                    Días con más egresos
+                  </p>
+                  <ul className="space-y-1.5">
+                    {diasMayorEgreso.map((d) => (
+                      <li key={d.fechaISO} className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="text-ink">
+                          {d.etiqueta}
+                          {totalEgresosPeriodo > 0 && (
+                            <span className="ml-2 text-xs text-ink-400">
+                              {Math.round((-d.egresos / totalEgresosPeriodo) * 100)}% del período
+                            </span>
+                          )}
+                        </span>
+                        <Money value={-d.egresos} className="font-medium text-brick-700" />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyState mensaje="Todavía no hay movimientos del fondo en este período." />
+          )}
         </div>
       </Section>
 
