@@ -10,6 +10,7 @@ import {
   formatPeriodoLabel,
   ordenDiaPeriodo,
   fechaDeEntry,
+  fechaISODeEntry,
   getFinPeriodo,
 } from '@/lib/period';
 import { addDays, format } from 'date-fns';
@@ -59,6 +60,7 @@ export default async function DashboardPage() {
     { data: pagadosDelMes },
     { data: pendientesTodos },
     pendientesSalario,
+    { data: ingresosPendientes },
   ] = await Promise.all([
     supabase.from('fund_movements').select('*').eq('account_id', accountId).order('fecha'),
     supabase
@@ -88,6 +90,14 @@ export default async function DashboardPage() {
     // Módulo aparte (descuentos de salario): solo recordatorio, no entra
     // en ninguna de las cifras del fondo de esta página.
     obtenerPendientesSalario(supabase, accountId, periodoActualISO),
+    // Para la parte prevista del gráfico diario: mismo criterio que
+    // Previsiones (pendientes de este período o anteriores).
+    supabase
+      .from('income_entries')
+      .select('monto, periodo, dia, es_extra, fecha_aplicacion')
+      .eq('account_id', accountId)
+      .lte('periodo', periodoActualISO)
+      .eq('estado', 'pendiente'),
   ]);
 
   // El número grande es el total (lo que hay en el fondo); lo bloqueado
@@ -153,37 +163,65 @@ export default async function DashboardPage() {
   });
 
   // Movimientos del fondo por día del período vigente (27→26), para ver en
-  // qué días sale la plata. Mismo criterio que el gráfico por período:
-  // todo lo que no es egreso (ingreso, interés, saldo inicial) suma como
-  // ingreso. Se lee de fund_movements, así que un gasto cuenta el día en que
-  // se rescató, no el de su vencimiento.
+  // qué días sale la plata. Lo ejecutado se lee de fund_movements, así que
+  // un gasto cuenta el día en que se rescató, no el de su vencimiento; y
+  // como en el gráfico por período, todo lo que no es egreso (ingreso,
+  // interés, saldo inicial) suma como ingreso.
+  // Lo previsto son los gastos pendientes (los rescatados ya están en
+  // fund_movements) y los ingresos pendientes, en su fecha. Un atrasado sin
+  // resolver se dibuja hoy: es lo más temprano que puede salir o entrar, y
+  // dejarlo en su fecha vieja lo mostraría como si ya hubiera pasado.
   const finPeriodoISO = toISODate(getFinPeriodo(periodoActual));
-  const porDia = new Map<string, { ingresos: number; egresos: number }>();
+  const porDia = new Map<
+    string,
+    { ingresos: number; egresos: number; ingresosPrevistos: number; egresosPrevistos: number }
+  >();
+  const delDia = (iso: string) => {
+    const d = porDia.get(iso) ?? { ingresos: 0, egresos: 0, ingresosPrevistos: 0, egresosPrevistos: 0 };
+    porDia.set(iso, d);
+    return d;
+  };
   for (const m of movimientos ?? []) {
     if (m.fecha < periodoActualISO || m.fecha > finPeriodoISO) continue;
-    const d = porDia.get(m.fecha) ?? { ingresos: 0, egresos: 0 };
+    const d = delDia(m.fecha);
     if (m.tipo === 'egreso') d.egresos += Number(m.monto);
     else d.ingresos += Number(m.monto);
-    porDia.set(m.fecha, d);
+  }
+  const fechaPrevista = (fechaISO: string) => (fechaISO < hoyISO ? hoyISO : fechaISO);
+  for (const g of pendientesConFecha) {
+    if (g.periodo > periodoActualISO) continue;
+    const iso = fechaPrevista(g.fechaISO);
+    if (iso > finPeriodoISO) continue;
+    delDia(iso).egresosPrevistos += Number(g.monto);
+  }
+  for (const i of ingresosPendientes ?? []) {
+    const iso = fechaPrevista(
+      i.es_extra && i.fecha_aplicacion ? i.fecha_aplicacion : fechaISODeEntry(i.periodo, i.dia)
+    );
+    if (iso > finPeriodoISO) continue;
+    delDia(iso).ingresosPrevistos += Number(i.monto);
   }
   const movimientosDiarios: MovimientoDiario[] = [];
   for (let f = periodoActual; toISODate(f) <= finPeriodoISO; f = addDays(f, 1)) {
     const iso = toISODate(f);
-    const d = porDia.get(iso) ?? { ingresos: 0, egresos: 0 };
+    const d = porDia.get(iso);
     movimientosDiarios.push({
       fechaISO: iso,
       dia: String(f.getDate()),
       etiqueta: format(f, 'EEE d/MM', { locale: es }),
-      ingresos: d.ingresos,
-      egresos: -d.egresos,
+      ingresos: d?.ingresos ?? 0,
+      ingresosPrevistos: d?.ingresosPrevistos ?? 0,
+      egresos: -(d?.egresos ?? 0),
+      egresosPrevistos: -(d?.egresosPrevistos ?? 0),
     });
   }
   const hoyEnPeriodo = movimientosDiarios.find((d) => d.fechaISO === hoyISO);
+  const egresoTotalDia = (d: MovimientoDiario) => -(d.egresos + d.egresosPrevistos);
   const diasMayorEgreso = movimientosDiarios
-    .filter((d) => d.egresos < 0)
-    .sort((a, b) => a.egresos - b.egresos)
+    .filter((d) => egresoTotalDia(d) > 0)
+    .sort((a, b) => egresoTotalDia(b) - egresoTotalDia(a))
     .slice(0, 3);
-  const totalEgresosPeriodo = movimientosDiarios.reduce((a, d) => a - d.egresos, 0);
+  const totalEgresosPeriodo = movimientosDiarios.reduce((a, d) => a + egresoTotalDia(d), 0);
 
   // Gastos del período por categoría
   const categoriaBuckets = new Map<string, number>();
@@ -334,7 +372,7 @@ export default async function DashboardPage() {
               {diasMayorEgreso.length > 0 && (
                 <div className="mt-4 border-t border-line pt-3">
                   <p className="mb-2 text-[11px] uppercase tracking-wide text-ink-400">
-                    Días con más egresos
+                    Días con más egresos (ejecutado + previsto)
                   </p>
                   <ul className="space-y-1.5">
                     {diasMayorEgreso.map((d) => (
@@ -343,11 +381,16 @@ export default async function DashboardPage() {
                           {d.etiqueta}
                           {totalEgresosPeriodo > 0 && (
                             <span className="ml-2 text-xs text-ink-400">
-                              {Math.round((-d.egresos / totalEgresosPeriodo) * 100)}% del período
+                              {Math.round((egresoTotalDia(d) / totalEgresosPeriodo) * 100)}% del período
+                            </span>
+                          )}
+                          {d.egresosPrevistos < 0 && (
+                            <span className="ml-2 text-xs text-ink-400">
+                              {d.egresos < 0 ? 'parte previsto' : 'previsto'}
                             </span>
                           )}
                         </span>
-                        <Money value={-d.egresos} className="font-medium text-brick-700" />
+                        <Money value={egresoTotalDia(d)} className="font-medium text-brick-700" />
                       </li>
                     ))}
                   </ul>
