@@ -481,3 +481,7 @@ Es idempotente.
   cuenta fue cada rescate.
 - "Rescatado del mes" sigue agrupado por método de pago: el pago se hace
   por método.
+- **Aviso diario de Telegram**: suma un bloque «💸 Rescate por cuenta» con
+  el mismo agrupamiento (pendientes de hoy + atrasados): total por cuenta,
+  banco, nº (tocarlo lo copia) y métodos; los métodos sin cuenta van al
+  final. Si ningún método tiene cuenta asignada, el bloque no aparece.
