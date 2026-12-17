@@ -24,7 +24,10 @@ import RescatadoPorMetodo, {
   type GastoRescatado,
   type GrupoRescatadoPorMetodo,
 } from '@/components/RescatadoPorMetodo';
-import PanelRescateHoy, { type GastoPendienteHoy } from '@/components/PanelRescateHoy';
+import PanelRescateHoy, {
+  type GastoPendienteHoy,
+  type CuentaRescate,
+} from '@/components/PanelRescateHoy';
 import Money from '@/components/ui/Money';
 import StatusPill, { ESTADO_BARRA } from '@/components/ui/StatusPill';
 import { Section, EmptyState, Aviso } from '@/components/ui/Layout';
@@ -82,9 +85,13 @@ export default async function DashboardPage() {
       .eq('estado', 'pagado'),
     // Sin filtro de período: acá es donde se detectan los atrasados de
     // meses anteriores, no solo lo del período vigente.
+    // La cuenta de rescate se lee en vivo desde el método (no se congela
+    // en el gasto): "Para rescatar" agrupa por ella.
     supabase
       .from('expense_entries')
-      .select('*, payment_methods(nombre)')
+      .select(
+        '*, payment_methods(nombre, rescue_accounts(id, nombre, banco, numero_cuenta))'
+      )
       .eq('account_id', accountId)
       .eq('estado', 'pendiente'),
     // Módulo aparte (descuentos de salario): solo recordatorio, no entra
@@ -126,12 +133,20 @@ export default async function DashboardPage() {
     .sort((a, b) => (a.payment_methods?.nombre ?? '').localeCompare(b.payment_methods?.nombre ?? '', 'es'));
   const atrasados = pendientesConFecha.filter((g) => g.fechaISO < hoyISO);
 
+  const cuentaRescateDe = (g: any): CuentaRescate | null => {
+    const c = g.payment_methods?.rescue_accounts;
+    return c
+      ? { id: c.id, nombre: c.nombre, banco: c.banco ?? null, numeroCuenta: c.numero_cuenta ?? null }
+      : null;
+  };
+
   const vencenHoyItems: GastoPendienteHoy[] = vencenHoy.map((g) => ({
     id: g.id,
     nombre: g.nombre,
     monto: Number(g.monto),
     esExtra: g.es_extra,
     metodoNombre: g.payment_methods?.nombre ?? null,
+    cuentaRescate: cuentaRescateDe(g),
     atrasado: false,
   }));
   const atrasadosItems: GastoPendienteHoy[] = atrasados.map((g) => ({
@@ -140,6 +155,7 @@ export default async function DashboardPage() {
     monto: Number(g.monto),
     esExtra: g.es_extra,
     metodoNombre: g.payment_methods?.nombre ?? null,
+    cuentaRescate: cuentaRescateDe(g),
     atrasado: true,
   }));
 
