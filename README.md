@@ -443,6 +443,36 @@ solo un aviso.
 - Los dispositivos que desactivan el permiso o borran el ícono se limpian
   solos en el siguiente envío.
 
+## Notificación push: rescates del día (14:00)
+
+Los días en que se marcó algún gasto como rescatado, a las 14:00 llega una
+push con el total rescatado y el detalle sumado por cuenta de rescate (la
+cuenta a la que se transfirió), para cotejarlo contra los avisos de crédito
+del banco. Los días sin rescates no llega nada.
+
+### PASO OBLIGATORIO al desplegar esta versión
+
+En cron-job.org, crear un trabajo **nuevo** (además del de la mañana):
+
+- URL: `https://<tu-dominio>.vercel.app/api/cron/aviso-rescates`
+- Horario: 14:00, zona horaria `America/Asuncion`
+- Auth: header `Authorization: Bearer <CRON_SECRET>` (o `?token=<CRON_SECRET>`)
+
+No requiere SQL ni variables nuevas: usa las tablas y claves VAPID de las
+notificaciones push.
+
+### Reglas
+
+- Cuenta los egresos del fondo de gastos **marcados hoy** (hora de
+  Asunción), sea a rescatado o directo a pagado: es cuando la plata sale
+  del fondo. No usa la fecha elegida del movimiento, así que algo cargado
+  hoy con fecha atrasada también entra. Si se revirtió a pendiente, no.
+- La cuenta se lee en vivo del método de pago, como en el dashboard; un
+  método sin cuenta asignada aparece como su propio renglón.
+- Llamar a la URL a mano en cualquier momento manda lo rescatado hasta
+  ese momento (sirve para probar). Si se llama dos veces el mismo día, la
+  segunda push reemplaza a la primera en el celular.
+
 ## Cuentas de rescate: a qué cuenta pedir cada rescate del fondo
 
 El administrador del fondo mutuo deja elegir a qué cuenta bancaria se
