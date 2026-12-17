@@ -81,8 +81,8 @@ function CopiarNumero({ numero }: { numero: string }) {
     <button
       type="button"
       onClick={async (e) => {
-        // Está dentro del botón que despliega el grupo: sin esto, copiar
-        // también lo abría o cerraba.
+        // Comparte renglón con el botón que despliega el grupo: que el clic
+        // no se propague y lo abra o cierre.
         e.stopPropagation();
         try {
           await navigator.clipboard.writeText(numero);
@@ -175,6 +175,22 @@ export default function PanelRescateHoy({
       { eliminado: true }
     );
 
+  // Un rescate al fondo por cuenta: se pide el total de una vez, así que
+  // marcarlos de a uno era repetir el mismo gesto N veces. Va gasto por gasto
+  // con la misma acción (cada uno crea su egreso en fund_movements) en vez de
+  // una acción masiva nueva, para no duplicar la regla del fondo. Next encola
+  // las server actions, así que corren una tras otra.
+  const rescatarTodo = (grupo: GrupoRescate) => {
+    const gastos = grupo.metodos.flatMap((m) => m.gastos).filter((g) => !enCurso[g.id]);
+    if (gastos.length === 0) return;
+    const total = gastos.reduce((a, g) => a + g.monto, 0);
+    const ok = window.confirm(
+      `¿Marcar como rescatados los ${gastos.length} gastos de ${grupo.nombre}, por ₲ ${total.toLocaleString('es-PY')}?`
+    );
+    if (!ok) return;
+    gastos.forEach(rescatar);
+  };
+
   const gruposOrdenados = agrupar(visibles);
 
   return (
@@ -213,12 +229,14 @@ export default function PanelRescateHoy({
           const mostrarSubtitulos = grupo.cuenta !== null && grupo.metodos.length > 1;
           return (
             <li key={grupo.id}>
-              <div className="flex items-center gap-2 pr-5 transition-colors hover:bg-ochre-100/40">
+              {/* flex-wrap: en el celular los botones de la cuenta bajan a un
+                  segundo renglón en vez de apretar el nombre y el total. */}
+              <div className="flex flex-wrap items-center gap-x-2 pr-5 transition-colors hover:bg-ochre-100/40">
                 <button
                   type="button"
                   onClick={() => toggle(grupo.id)}
                   aria-expanded={abierto}
-                  className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-5 text-left"
+                  className="flex min-w-[60%] flex-1 items-center gap-3 py-3 pl-5 text-left"
                 >
                   <span className="h-8 w-1 shrink-0 rounded-full bg-ochre-600" />
                   <div className="min-w-0 flex-1">
@@ -251,7 +269,19 @@ export default function PanelRescateHoy({
                     <path d="M6 9l6 6 6-6" />
                   </svg>
                 </button>
-                {grupo.cuenta?.numeroCuenta && <CopiarNumero numero={grupo.cuenta.numeroCuenta} />}
+                {grupo.cuenta && (
+                  <div className="flex shrink-0 items-center gap-1 pb-3 pl-9 sm:pb-0 sm:pl-0">
+                    {grupo.cuenta.numeroCuenta && <CopiarNumero numero={grupo.cuenta.numeroCuenta} />}
+                    <button
+                      type="button"
+                      onClick={() => rescatarTodo(grupo)}
+                      disabled={grupo.metodos.every((m) => m.gastos.every((g) => enCurso[g.id]))}
+                      className="btn-row whitespace-nowrap bg-ochre-100 text-ochre-700 hover:bg-ochre-200 disabled:opacity-50"
+                    >
+                      Rescatar todo
+                    </button>
+                  </div>
+                )}
               </div>
 
               {abierto && (

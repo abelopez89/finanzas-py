@@ -470,6 +470,10 @@ Es idempotente.
   rescate: el total de cada cuenta es lo que se pide en ese rescate. Al
   desplegarla muestra el subtotal de cada método y sus gastos, con el botón
   Rescatar como antes. "Copiar nº" copia el número de cuenta.
+- **Rescatar todo** (solo en los grupos con cuenta): pide confirmación con
+  la cantidad y el total, y marca como rescatados todos los gastos de esa
+  cuenta, uno por uno con la misma acción de siempre (cada uno crea su
+  egreso en el fondo).
 - Un método **sin cuenta asignada** queda como su propio grupo (como antes
   de existir las cuentas), marcado «sin cuenta de rescate», al final.
 - La cuenta se lee **en vivo** desde el método: cambiarla reagrupa todo lo
