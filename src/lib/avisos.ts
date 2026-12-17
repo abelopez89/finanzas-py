@@ -16,7 +16,56 @@ type GastoAviso = {
   estado: string;
   fechaISO: string;
   metodo: string | null;
+  cuenta: { id: string; nombre: string; banco: string | null; numero: string | null } | null;
 };
+
+/**
+ * Totales a rescatar por cuenta de rescate, con el mismo criterio que el
+ * panel "Para rescatar" del dashboard (PanelRescateHoy): una cuenta por
+ * renglón con los métodos que junta, y un método sin cuenta asignada como
+ * su propio renglón. Así el aviso dice directo cuánto pedir al fondo y a
+ * qué cuenta, sin tener que sumar a mano la lista de arriba.
+ */
+function bloqueRescatePorCuenta(gastos: GastoAviso[]): string | null {
+  // Si ningún método tiene cuenta, el bloque repetiría el total de arriba
+  // sin agregar nada.
+  if (!gastos.some((g) => g.cuenta)) return null;
+
+  const grupos = new Map<
+    string,
+    { cuenta: GastoAviso['cuenta']; nombre: string; metodos: Set<string>; total: number }
+  >();
+  for (const g of gastos) {
+    const metodo = g.metodo ?? 'Sin método';
+    const key = g.cuenta ? `cuenta:${g.cuenta.id}` : `metodo:${metodo}`;
+    const grupo = grupos.get(key) ?? {
+      cuenta: g.cuenta,
+      nombre: g.cuenta?.nombre ?? metodo,
+      metodos: new Set<string>(),
+      total: 0,
+    };
+    grupo.metodos.add(metodo);
+    grupo.total += g.monto;
+    grupos.set(key, grupo);
+  }
+
+  const lineas = Array.from(grupos.values())
+    .sort((a, b) => Number(!a.cuenta) - Number(!b.cuenta) || b.total - a.total)
+    .map((gr) => {
+      if (!gr.cuenta) {
+        return `• <b>${escapeHtml(gr.nombre)}</b> — ${fmtGs(gr.total)} · <i>sin cuenta de rescate</i>`;
+      }
+      const detalle = [
+        gr.cuenta.banco && escapeHtml(gr.cuenta.banco),
+        // <code>: en Telegram se copia con un toque.
+        gr.cuenta.numero && `Nº <code>${escapeHtml(gr.cuenta.numero)}</code>`,
+        escapeHtml(Array.from(gr.metodos).join(', ')),
+      ].filter(Boolean);
+      return `• <b>${escapeHtml(gr.nombre)}</b> — <b>${fmtGs(gr.total)}</b>\n   ${detalle.join(' · ')}`;
+    });
+
+  return `\n💸 <b>Rescate por cuenta</b>\n${lineas.join('\n')}`;
+}
 
 /**
  * Arma el aviso diario de una cuenta: gastos que vencen hoy, los que ya
@@ -42,7 +91,7 @@ export async function construirAvisoDiario(
   const [{ data: gastos }, { data: movimientos }, pendientesSalario] = await Promise.all([
     supabase
       .from('expense_entries')
-      .select('nombre, monto, estado, dia, periodo, es_extra, fecha_vencimiento, payment_methods(nombre)')
+      .select('nombre, monto, estado, dia, periodo, es_extra, fecha_vencimiento, payment_methods(nombre, rescue_accounts(id, nombre, banco, numero_cuenta))')
       .eq('account_id', accountId)
       .neq('estado', 'pagado'),
     supabase.from('fund_movements').select('tipo, monto, fecha').eq('account_id', accountId),
@@ -65,6 +114,14 @@ export async function construirAvisoDiario(
         ? g.fecha_vencimiento
         : toISODate(fechaDeEntry(g.periodo, g.dia)),
     metodo: g.payment_methods?.nombre ?? null,
+    cuenta: g.payment_methods?.rescue_accounts
+      ? {
+          id: g.payment_methods.rescue_accounts.id,
+          nombre: g.payment_methods.rescue_accounts.nombre,
+          banco: g.payment_methods.rescue_accounts.banco ?? null,
+          numero: g.payment_methods.rescue_accounts.numero_cuenta ?? null,
+        }
+      : null,
   }));
 
   const vencenHoy = conFecha.filter((g) => g.fechaISO === hoyISO);
@@ -124,6 +181,10 @@ export async function construirAvisoDiario(
         `\nTotal: <b>${fmtGs(totalAtrasado)}</b>`
     );
   }
+
+  // Lo mismo que suma el panel del dashboard: pendientes de hoy + atrasados.
+  const porCuenta = bloqueRescatePorCuenta([...porRescatarHoy, ...atrasados]);
+  if (porCuenta) bloques.push(porCuenta);
 
   if (vencenHoy.length === 0 && atrasados.length === 0) {
     bloques.push('\n✅ No hay vencimientos para hoy ni pendientes atrasados.');
