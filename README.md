@@ -442,3 +442,38 @@ solo un aviso.
   Google.
 - Los dispositivos que desactivan el permiso o borran el ícono se limpian
   solos en el siguiente envío.
+
+## Cuentas de rescate: a qué cuenta pedir cada rescate del fondo
+
+El administrador del fondo mutuo deja elegir a qué cuenta bancaria se
+transfiere cada rescate. Cada método de pago apunta a la cuenta desde la
+que después se paga, y el dashboard suma por cuenta cuánto hay que rescatar.
+
+### PASO OBLIGATORIO antes de desplegar esta versión
+
+Ejecutar en el SQL Editor de Supabase:
+
+```
+supabase/cuentas_rescate.sql
+```
+
+Crea `rescue_accounts` (con RLS) y agrega `payment_methods.rescue_account_id`.
+Es idempotente.
+
+### Reglas
+
+- **Configuración → Métodos de pago**: abajo se cargan las cuentas de
+  rescate (nombre, banco, nº de cuenta, titular); en cada método, un
+  selector elige su cuenta y se guarda al cambiarlo. Varios métodos pueden
+  compartir cuenta.
+- **Dashboard → "Para rescatar antes del mediodía"** agrupa por cuenta de
+  rescate: el total de cada cuenta es lo que se pide en ese rescate. Al
+  desplegarla muestra el subtotal de cada método y sus gastos, con el botón
+  Rescatar como antes. "Copiar nº" copia el número de cuenta.
+- Un método **sin cuenta asignada** queda como su propio grupo (como antes
+  de existir las cuentas), marcado «sin cuenta de rescate», al final.
+- La cuenta se lee **en vivo** desde el método: cambiarla reagrupa todo lo
+  pendiente, igual que método/categoría. No se guarda en el gasto a qué
+  cuenta fue cada rescate.
+- "Rescatado del mes" sigue agrupado por método de pago: el pago se hace
+  por método.

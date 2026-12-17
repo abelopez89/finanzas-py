@@ -326,7 +326,11 @@ pago" solo tiene Pagar — mezclar las dos acciones en una sola sección la
 sobrecargaba, y cada una corresponde a un paso distinto del flujo
 (`PanelRescateHoy.tsx`, `RescatadoPorMetodo.tsx`). Las dos agrupan por
 método de pago con el mismo formato compacto/desplegable (un renglón por
-método con el total, clic para ver el detalle). Nuevos paneles del
+método con el total, clic para ver el detalle). Excepción: "Para rescatar"
+agrupa primero por **cuenta de rescate** (`rescue_accounts`, asignada a cada
+método vía `payment_methods.rescue_account_id`, leída en vivo) y adentro por
+método, porque el total de cada cuenta es lo que se pide en un rescate; un
+método sin cuenta queda como su propio grupo. Nuevos paneles del
 dashboard que junten varias fuentes de gastos deberían seguir este mismo
 formato en vez de listar todo plano.
 
