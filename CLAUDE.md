@@ -24,11 +24,22 @@ cualquier duda sobre si algo cae acá dentro, preguntar antes de actuar.
 
 ## Entorno de ejecución del agente
 
-- No hay acceso a Supabase ni a las variables de entorno reales. **No intentar
-  correr migraciones, seeds ni consultas contra la base**: va a fallar y no es
-  un problema a resolver.
-- Los `.sql` los corre el humano a mano en el SQL Editor de Supabase, en orden,
-  al momento de desplegar el código que los necesita.
+- No hay acceso a las variables de entorno reales.
+- Puede haber acceso a Supabase vía el conector MCP. **Se puede ejecutar SQL
+  contra la base solo con autorización previa y explícita del dueño del repo,
+  pedida en la conversación para ese SQL concreto**; sin eso, no correr
+  migraciones, seeds ni consultas. Una autorización no se extiende a otro
+  `.sql` ni a otra tarea.
+- Al ejecutar con autorización:
+  - Correr el `.sql` versionado del repo tal cual (idempotente, dentro de
+    una transacción) y verificar después que quedó aplicado.
+  - El proyecto correcto es el que tiene el esquema `finanzas_py`:
+    confirmarlo con una consulta antes de escribir.
+  - Usar `execute_sql`, no `apply_migration`: esta última anota la migración
+    en el esquema `supabase_migrations`, fuera de `finanzas_py`.
+  - Las restricciones absolutas de arriba siguen valiendo igual.
+- Sin autorización, los `.sql` los corre el humano a mano en el SQL Editor de
+  Supabase, en orden, al momento de desplegar el código que los necesita.
 - El cron diario lo dispara un servicio externo (cron-job.org) contra la URL de
   producción. No se puede ejercitar desde un preview de Vercel ni desde el
   sandbox; los cambios en `/api/cron/*` se verifican por lectura de código y
@@ -36,6 +47,8 @@ cualquier duda sobre si algo cae acá dentro, preguntar antes de actuar.
 - Si la tarea agrega un `.sql`, una variable de entorno nueva o un paso en el
   dashboard de Supabase (por ejemplo exponer un esquema), listarlo **al inicio**
   de la descripción del PR bajo el título `PASOS MANUALES ANTES DE MERGEAR`.
+  Si el `.sql` ya lo ejecutó el agente con autorización, dejarlo igual en esa
+  lista pero marcado como hecho, con la fecha.
 
 ## Antes de cerrar cualquier tarea
 
