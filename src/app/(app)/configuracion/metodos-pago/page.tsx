@@ -5,6 +5,7 @@ import { Aviso, EmptyState, Section } from '@/components/ui/Layout';
 import FormularioAlta from '@/components/ui/FormularioAlta';
 import SelectorCuentaRescate from '@/components/SelectorCuentaRescate';
 import NombreEditableConfig from '@/components/NombreEditableConfig';
+import CuentaRescateFila from '@/components/CuentaRescateFila';
 
 function revalidar() {
   revalidatePath('/configuracion/metodos-pago');
@@ -83,6 +84,27 @@ async function addRescueAccount(formData: FormData) {
     numero_cuenta: texto('numero_cuenta'),
     titular: texto('titular'),
   });
+  if (error) throw new Error(error.message);
+  revalidar();
+}
+
+async function editRescueAccount(formData: FormData) {
+  'use server';
+  const id = String(formData.get('id'));
+  const texto = (campo: string) => String(formData.get(campo) ?? '').trim() || null;
+  const nombre = texto('nombre');
+  if (!nombre) throw new Error('El nombre no puede quedar vacío');
+
+  const supabase = createSupabaseServerClient();
+  const { error } = await supabase
+    .from('rescue_accounts')
+    .update({
+      nombre,
+      banco: texto('banco'),
+      numero_cuenta: texto('numero_cuenta'),
+      titular: texto('titular'),
+    })
+    .eq('id', id);
   if (error) throw new Error(error.message);
   revalidar();
 }
@@ -225,33 +247,17 @@ export default async function MetodosPagoPage() {
         </FormularioAlta>
 
         <ul className="card divide-y divide-line overflow-hidden">
-          {listaCuentas.map((c) => {
-            const metodosDeCuenta = (metodos ?? []).filter((m) => m.rescue_account_id === c.id);
-            return (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className={c.activo ? 'text-ink' : 'text-ink-400 line-through'}>{c.nombre}</p>
-                  <p className="text-xs text-ink-400">
-                    {[c.banco, c.numero_cuenta && `Nº ${c.numero_cuenta}`, c.titular]
-                      .filter(Boolean)
-                      .join(' · ') || 'Sin datos bancarios'}
-                  </p>
-                  {metodosDeCuenta.length > 0 && (
-                    <p className="text-xs text-ink-500">
-                      Métodos: {metodosDeCuenta.map((m) => m.nombre).join(', ')}
-                    </p>
-                  )}
-                </div>
-                <form action={toggleRescueAccount}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <input type="hidden" name="activo" value={String(c.activo)} />
-                  <button className="btn-row whitespace-nowrap text-ink-500 hover:bg-canvas">
-                    {c.activo ? 'Desactivar' : 'Activar'}
-                  </button>
-                </form>
-              </li>
-            );
-          })}
+          {listaCuentas.map((c) => (
+            <CuentaRescateFila
+              key={c.id}
+              cuenta={c}
+              metodos={(metodos ?? [])
+                .filter((m) => m.rescue_account_id === c.id)
+                .map((m) => m.nombre)}
+              onEdit={editRescueAccount}
+              onToggle={toggleRescueAccount}
+            />
+          ))}
           {listaCuentas.length === 0 && (
             <EmptyState mensaje="Todavía no cargaste cuentas de rescate." />
           )}
