@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { Aviso, EmptyState, Section } from '@/components/ui/Layout';
 import FormularioAlta from '@/components/ui/FormularioAlta';
 import SelectorCuentaRescate from '@/components/SelectorCuentaRescate';
+import NombreEditableConfig from '@/components/NombreEditableConfig';
 
 function revalidar() {
   revalidatePath('/configuracion/metodos-pago');
@@ -35,6 +36,18 @@ async function togglePaymentMethod(formData: FormData) {
 
   const supabase = createSupabaseServerClient();
   const { error } = await supabase.from('payment_methods').update({ activo: !activo }).eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidar();
+}
+
+async function renamePaymentMethod(formData: FormData) {
+  'use server';
+  const id = String(formData.get('id'));
+  const nombre = String(formData.get('nombre') ?? '').trim();
+  if (!nombre) throw new Error('El nombre no puede quedar vacío');
+
+  const supabase = createSupabaseServerClient();
+  const { error } = await supabase.from('payment_methods').update({ nombre }).eq('id', id);
   if (error) throw new Error(error.message);
   revalidar();
 }
@@ -161,9 +174,12 @@ export default async function MetodosPagoPage() {
         <ul className="card divide-y divide-line overflow-hidden">
           {(metodos ?? []).map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <span className={`min-w-0 flex-1 ${m.activo ? 'text-ink' : 'text-ink-400 line-through'}`}>
-                {m.nombre}
-              </span>
+              <NombreEditableConfig
+                id={m.id}
+                nombre={m.nombre}
+                activo={m.activo}
+                action={renamePaymentMethod}
+              />
               <div className="flex flex-wrap items-center gap-2">
                 {listaCuentas.length > 0 && (
                   <SelectorCuentaRescate

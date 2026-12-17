@@ -28,6 +28,18 @@ async function toggleCategory(formData: FormData) {
   revalidatePath('/configuracion/categorias');
 }
 
+async function renameCategory(formData: FormData) {
+  'use server';
+  const id = String(formData.get('id'));
+  const nombre = String(formData.get('nombre') ?? '').trim();
+  if (!nombre) throw new Error('El nombre no puede quedar vacío');
+
+  const supabase = createSupabaseServerClient();
+  const { error } = await supabase.from('categories').update({ nombre }).eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidatePath('/configuracion/categorias');
+}
+
 export default async function CategoriasPage() {
   const accountId = await getCurrentAccountId();
   const supabase = createSupabaseServerClient();
@@ -45,6 +57,7 @@ export default async function CategoriasPage() {
       vacio="Todavía no cargaste categorías."
       onAdd={addCategory}
       onToggle={toggleCategory}
+      onRename={renameCategory}
     />
   );
 }
