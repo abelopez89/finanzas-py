@@ -1,5 +1,6 @@
 import { Aviso, EmptyState } from '@/components/ui/Layout';
 import FormularioAlta from '@/components/ui/FormularioAlta';
+import NombreEditableConfig from '@/components/NombreEditableConfig';
 
 type Item = { id: string; nombre: string; activo: boolean };
 
@@ -15,6 +16,7 @@ export default function ConfigListaSimple({
   vacio,
   onAdd,
   onToggle,
+  onRename,
 }: {
   items: Item[];
   error?: string | null;
@@ -23,6 +25,7 @@ export default function ConfigListaSimple({
   vacio: string;
   onAdd: (formData: FormData) => void;
   onToggle: (formData: FormData) => void;
+  onRename: (formData: FormData) => Promise<void>;
 }) {
   return (
     <div>
@@ -50,9 +53,12 @@ export default function ConfigListaSimple({
       <ul className="card divide-y divide-line overflow-hidden">
         {items.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span className={item.activo ? 'text-ink' : 'text-ink-400 line-through'}>
-              {item.nombre}
-            </span>
+            <NombreEditableConfig
+              id={item.id}
+              nombre={item.nombre}
+              activo={item.activo}
+              action={onRename}
+            />
             <form action={onToggle}>
               <input type="hidden" name="id" value={item.id} />
               <input type="hidden" name="activo" value={String(item.activo)} />
