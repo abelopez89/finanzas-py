@@ -399,6 +399,11 @@ solo funciona con la app agregada a la pantalla de inicio: por eso existen
 `src/app/manifest.ts` (display standalone) y `public/sw.js`, ambos fuera
 del matcher del middleware. El service worker no cachea nada a propósito.
 
+`/api/cron/aviso-rescates` es un segundo cron (otro trabajo en cron-job.org,
+14:00): manda por push lo rescatado en el día por cuenta de rescate
+(`src/lib/avisoRescates.ts`), tomando los egresos de `fund_movements` por su
+`created_at` en hora de Asunción, no por `fecha`. Sin rescates, no manda nada.
+
 ### Comentarios
 
 El código comenta el *por qué*, no el *qué* — sobre todo decisiones de
