@@ -19,6 +19,7 @@ import {
   cambiarEstadoGasto,
   cambiarEstadoIngreso,
 } from '@/lib/actions/entries';
+import { ordenarPorNombre } from '@/lib/orden';
 
 type Filtros = { estado?: string; desde?: string; hasta?: string };
 
@@ -60,7 +61,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
   }
 
   const [
-    { data: metodos },
+    { data: metodosSinOrden },
     { data: categorias },
     { data: gastos },
     { data: ingresos },
@@ -96,6 +97,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
         { data: [] as any[] },
         { data: [] as any[] },
       ];
+  const metodos = ordenarPorNombre(metodosSinOrden);
 
   // Orden: por fecha ascendente (lo que vence primero, arriba), después
   // por método de pago y por nombre. Los que no tienen fecha van al final.
@@ -223,7 +225,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
               </label>
               <select id="g-metodo" name="payment_method_id" className="field">
                 <option value="">Sin método</option>
-                {(metodos ?? []).map((m) => (
+                {metodos.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nombre}
                   </option>
@@ -251,7 +253,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
 
         <ExtrasList
           tipo="gasto"
-          metodos={metodos ?? []}
+          metodos={metodos}
           items={gastosOrdenados.map((g) => ({
             id: g.id,
             nombre: g.nombre,

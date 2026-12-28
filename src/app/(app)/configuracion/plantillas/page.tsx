@@ -9,6 +9,7 @@ import FormularioAlta from '@/components/ui/FormularioAlta';
 import { Section } from '@/components/ui/Layout';
 import { getInicioPeriodoActual, toISODate } from '@/lib/period';
 import { contarCuotas, resumirCuotas, type ResumenCuotas } from '@/lib/cuotas';
+import { ordenarPorNombre } from '@/lib/orden';
 
 // ------------------------- Server actions: gastos -------------------------
 
@@ -193,8 +194,9 @@ export default async function PlantillasPage() {
     ? supabase.from('categories').select('*').eq('account_id', accountId).eq('activo', true)
     : Promise.resolve({ data: [] as any[] });
 
-  const [{ data: gastos }, { data: ingresos }, { data: metodos }, { data: categorias }] =
+  const [{ data: gastos }, { data: ingresos }, { data: metodosSinOrden }, { data: categorias }] =
     await Promise.all([gastosQ, ingresosQ, metodosQ, categoriasQ]);
+  const metodos = ordenarPorNombre(metodosSinOrden);
 
   // Estado de los préstamos en cuotas, respecto del período vigente.
   const periodoActualISO = toISODate(getInicioPeriodoActual());
@@ -254,7 +256,7 @@ export default async function PlantillasPage() {
               </label>
               <select id="gt-metodo" name="payment_method_id" className="field">
                 <option value="">Sin método</option>
-                {(metodos ?? []).map((m) => (
+                {metodos.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nombre}
                   </option>
@@ -282,7 +284,7 @@ export default async function PlantillasPage() {
 
         <GastosTemplateTable
           gastos={gastos ?? []}
-          metodos={metodos ?? []}
+          metodos={metodos}
           categorias={categorias ?? []}
           updateExpenseTemplate={updateExpenseTemplate}
           toggleExpenseTemplate={toggleExpenseTemplate}
