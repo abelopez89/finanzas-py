@@ -25,6 +25,7 @@ import IngresosEntriesTable from '@/components/IngresosEntriesTable';
 import FiltrosPanel from '@/components/ui/FiltrosPanel';
 import CambioDiaMasivo from '@/components/CambioDiaMasivo';
 import { PageHeader, Section, Aviso } from '@/components/ui/Layout';
+import { ordenarPorNombre } from '@/lib/orden';
 
 type Filtros = {
   estado?: string;
@@ -113,7 +114,7 @@ export default async function MesActualPage({ searchParams }: { searchParams: Fi
     { data: ingresosRaw },
     { data: gastosAnterioresRaw },
     { data: ingresosAnterioresRaw },
-    { data: metodos },
+    { data: metodosSinOrden },
     { data: gastosDelPeriodoSinFiltrar },
     { data: omisionesDelPeriodo },
   ] = accountId
@@ -159,6 +160,7 @@ export default async function MesActualPage({ searchParams }: { searchParams: Fi
         { data: [] as any[] },
         { data: [] as any[] },
       ];
+  const metodos = ordenarPorNombre(metodosSinOrden);
 
   const gastos = ordenarGastos(gastosRaw ?? []);
   const ingresos = ordenarIngresos(ingresosRaw ?? []);
@@ -243,7 +245,7 @@ export default async function MesActualPage({ searchParams }: { searchParams: Fi
             </label>
             <select id="metodo" name="metodo" defaultValue={searchParams.metodo ?? ''} className="field">
               <option value="">Todos</option>
-              {(metodos ?? []).map((m) => (
+              {metodos.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre}
                 </option>
@@ -316,7 +318,7 @@ export default async function MesActualPage({ searchParams }: { searchParams: Fi
 
       <div className="mt-2 space-y-4">
         <CambioDiaMasivo
-          metodos={metodos ?? []}
+          metodos={metodos}
           gastos={gastosDelPeriodoSinFiltrar ?? []}
           cambiarDiaMasivo={cambiarDiaMasivo}
         />
