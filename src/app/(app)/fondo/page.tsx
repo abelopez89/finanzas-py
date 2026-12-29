@@ -19,6 +19,7 @@ import SaldoReservado from '@/components/ui/SaldoReservado';
 import { PageHeader, Section, Aviso } from '@/components/ui/Layout';
 import { revalidatePath } from 'next/cache';
 import { updateCategoriaMovimiento } from '@/lib/actions/entries';
+import { ordenarPorNombre } from '@/lib/orden';
 
 async function registrarChequeoSaldo(formData: FormData) {
   'use server';
@@ -162,7 +163,7 @@ export default async function FondoPage({
     { data: chequeos },
     movimientos,
     { data: destinatariosTelegram },
-    { data: categorias },
+    { data: categoriasSinOrden },
     { data: rescatados },
   ] = await Promise.all([
     supabase.from('fund_movements').select('*').eq('account_id', accountId),
@@ -178,7 +179,7 @@ export default async function FondoPage({
       .select('id')
       .eq('account_id', accountId)
       .eq('activo', true),
-    supabase.from('categories').select('id, nombre').eq('account_id', accountId).order('nombre'),
+    supabase.from('categories').select('id, nombre').eq('account_id', accountId),
     // La lista de abajo solo trae gastos pagados, pero la plata sale del
     // fondo al rescatar: sin esto la cuenta contra el saldo no cerraría.
     supabase
@@ -187,6 +188,7 @@ export default async function FondoPage({
       .eq('account_id', accountId)
       .eq('estado', 'rescatado'),
   ]);
+  const categorias = ordenarPorNombre(categoriasSinOrden);
 
   // El número grande es el total físico (el mismo de la conciliación de
   // abajo); lo bloqueado hasta su fecha y el disponible van aparte.
@@ -413,7 +415,7 @@ export default async function FondoPage({
                 className="field"
               >
                 <option value="">Todas</option>
-                {(categorias ?? []).map((c) => (
+                {categorias.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
                   </option>
@@ -471,7 +473,7 @@ export default async function FondoPage({
             categoriaId: m.categoriaId,
             categoriaNombre: m.categoriaNombre,
           }))}
-          categorias={categorias ?? []}
+          categorias={categorias}
           actualizarCategoria={updateCategoriaMovimiento}
         />
 

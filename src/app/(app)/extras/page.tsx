@@ -62,7 +62,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
 
   const [
     { data: metodosSinOrden },
-    { data: categorias },
+    { data: categoriasSinOrden },
     { data: gastos },
     { data: ingresos },
     { data: plantillasIngreso },
@@ -98,6 +98,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
         { data: [] as any[] },
       ];
   const metodos = ordenarPorNombre(metodosSinOrden);
+  const categorias = ordenarPorNombre(categoriasSinOrden);
 
   // Orden: por fecha ascendente (lo que vence primero, arriba), después
   // por método de pago y por nombre. Los que no tienen fecha van al final.
@@ -238,7 +239,7 @@ export default async function ExtrasPage({ searchParams }: { searchParams: Filtr
               </label>
               <select id="g-cat" name="category_id" className="field">
                 <option value="">Sin categoría</option>
-                {(categorias ?? []).map((c) => (
+                {categorias.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
                   </option>
