@@ -31,7 +31,7 @@ export default function CabeceraOrdenable<C extends string>({
       type="button"
       onClick={() => onOrdenar(columna)}
       aria-label={activa ? `${children}, orden ${sentido}. Invertir` : `Ordenar por ${children}`}
-      className={`flex items-center gap-1 text-left font-semibold uppercase tracking-wider hover:text-ink ${
+      className={`flex items-center gap-1 text-left text-[11px] font-semibold uppercase tracking-wider hover:text-ink ${
         activa ? 'text-ink' : ''
       }`}
     >
