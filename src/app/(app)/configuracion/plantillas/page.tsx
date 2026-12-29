@@ -194,9 +194,10 @@ export default async function PlantillasPage() {
     ? supabase.from('categories').select('*').eq('account_id', accountId).eq('activo', true)
     : Promise.resolve({ data: [] as any[] });
 
-  const [{ data: gastos }, { data: ingresos }, { data: metodosSinOrden }, { data: categorias }] =
+  const [{ data: gastos }, { data: ingresos }, { data: metodosSinOrden }, { data: categoriasSinOrden }] =
     await Promise.all([gastosQ, ingresosQ, metodosQ, categoriasQ]);
   const metodos = ordenarPorNombre(metodosSinOrden);
+  const categorias = ordenarPorNombre(categoriasSinOrden);
 
   // Estado de los préstamos en cuotas, respecto del período vigente.
   const periodoActualISO = toISODate(getInicioPeriodoActual());
@@ -269,7 +270,7 @@ export default async function PlantillasPage() {
               </label>
               <select id="gt-cat" name="category_id" className="field">
                 <option value="">Sin categoría</option>
-                {(categorias ?? []).map((c) => (
+                {categorias.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
                   </option>
@@ -285,7 +286,7 @@ export default async function PlantillasPage() {
         <GastosTemplateTable
           gastos={gastos ?? []}
           metodos={metodos}
-          categorias={categorias ?? []}
+          categorias={categorias}
           updateExpenseTemplate={updateExpenseTemplate}
           toggleExpenseTemplate={toggleExpenseTemplate}
           updateCuotas={updateCuotasPlantilla}

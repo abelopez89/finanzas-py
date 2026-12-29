@@ -4,10 +4,16 @@ import { useState, useMemo } from 'react';
 import MontoInput from '@/components/MontoInput';
 import Money from '@/components/ui/Money';
 import SearchInput from '@/components/ui/SearchInput';
+import CabeceraOrdenable, {
+  alternarOrden,
+  compararTexto,
+  type Orden,
+} from '@/components/ui/CabeceraOrdenable';
 import { EmptyState } from '@/components/ui/Layout';
 import { ordenDiaPeriodo, formatFechaDMA } from '@/lib/period';
 import type { ResumenCuotas } from '@/lib/cuotas';
 
+type Columna = 'nombre' | 'dia' | 'monto' | 'metodo' | 'categoria';
 type Metodo = { id: string; nombre: string };
 type Categoria = { id: string; nombre: string };
 type GastoTemplate = {
@@ -117,23 +123,40 @@ export default function GastosTemplateTable({
   cuotas: Record<string, ResumenCuotas>;
 }) {
   const [busqueda, setBusqueda] = useState('');
+  // El orden inicial es el del ciclo (27→26), no el del número de día.
+  const [orden, setOrden] = useState<Orden<Columna>>({ columna: 'dia', desc: false });
+  const ordenarPor = (columna: Columna) => setOrden((actual) => alternarOrden(actual, columna));
   const [cuotasAbierto, setCuotasAbierto] = useState<string | null>(null);
   const alternarCuotas = (id: string) => setCuotasAbierto((actual) => (actual === id ? null : id));
   const metodoPorId = useMemo(() => new Map(metodos.map((m) => [m.id, m.nombre])), [metodos]);
 
-  const ordenados = useMemo(
-    () =>
-      [...gastos].sort((a, b) => {
-        const porDia = ordenDiaPeriodo(a.dia_mes) - ordenDiaPeriodo(b.dia_mes);
-        if (porDia !== 0) return porDia;
-        const mA = metodoPorId.get(a.payment_method_id ?? '') ?? '';
-        const mB = metodoPorId.get(b.payment_method_id ?? '') ?? '';
-        const porMetodo = mA.localeCompare(mB, 'es');
-        if (porMetodo !== 0) return porMetodo;
-        return a.nombre.localeCompare(b.nombre, 'es');
-      }),
-    [gastos, metodoPorId]
+  const categoriaPorId = useMemo(
+    () => new Map(categorias.map((c) => [c.id, c.nombre])),
+    [categorias]
   );
+
+  const ordenados = useMemo(() => {
+    const { columna, desc } = orden;
+    const signo = desc ? -1 : 1;
+    const metodo = (g: GastoTemplate) => metodoPorId.get(g.payment_method_id ?? '') ?? '';
+    const categoria = (g: GastoTemplate) => categoriaPorId.get(g.category_id ?? '') ?? '';
+    const porDia = (a: GastoTemplate, b: GastoTemplate) =>
+      ordenDiaPeriodo(a.dia_mes) - ordenDiaPeriodo(b.dia_mes);
+    const porColumna: Record<Columna, (a: GastoTemplate, b: GastoTemplate) => number> = {
+      nombre: (a, b) => compararTexto(a.nombre, b.nombre, desc),
+      dia: (a, b) => porDia(a, b) * signo,
+      monto: (a, b) => (Number(a.monto) - Number(b.monto)) * signo,
+      metodo: (a, b) => compararTexto(metodo(a), metodo(b), desc),
+      categoria: (a, b) => compararTexto(categoria(a), categoria(b), desc),
+    };
+    return [...gastos].sort(
+      (a, b) =>
+        porColumna[columna](a, b) ||
+        porDia(a, b) ||
+        metodo(a).localeCompare(metodo(b), 'es') ||
+        a.nombre.localeCompare(b.nombre, 'es')
+    );
+  }, [gastos, metodoPorId, categoriaPorId, orden]);
 
   const filtrados = useMemo(() => {
     if (!busqueda.trim()) return ordenados;
@@ -254,11 +277,21 @@ export default function GastosTemplateTable({
       {/* ---------- Escritorio ---------- */}
       <div className="hidden overflow-hidden rounded-card border border-line bg-surface shadow-card md:block">
         <div className="grid grid-cols-[minmax(0,2fr)_64px_130px_150px_150px_76px_84px] gap-2 border-b border-line bg-canvas/60 px-4 py-2.5 text-[11px] uppercase tracking-wider text-ink-500">
-          <span className="font-semibold">Nombre</span>
-          <span className="font-semibold">Día</span>
-          <span className="font-semibold">Monto</span>
-          <span className="font-semibold">Método</span>
-          <span className="font-semibold">Categoría</span>
+          <CabeceraOrdenable columna="nombre" orden={orden} onOrdenar={ordenarPor}>
+            Nombre
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="dia" orden={orden} onOrdenar={ordenarPor}>
+            Día
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="monto" orden={orden} onOrdenar={ordenarPor}>
+            Monto
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="metodo" orden={orden} onOrdenar={ordenarPor}>
+            Método
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="categoria" orden={orden} onOrdenar={ordenarPor}>
+            Categoría
+          </CabeceraOrdenable>
           <span />
           <span />
         </div>

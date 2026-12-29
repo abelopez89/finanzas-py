@@ -4,9 +4,15 @@ import { useState, useMemo } from 'react';
 import MontoInput from '@/components/MontoInput';
 import Money from '@/components/ui/Money';
 import SearchInput from '@/components/ui/SearchInput';
+import CabeceraOrdenable, {
+  alternarOrden,
+  compararTexto,
+  type Orden,
+} from '@/components/ui/CabeceraOrdenable';
 import { EmptyState } from '@/components/ui/Layout';
 import { ordenDiaPeriodo } from '@/lib/period';
 
+type Columna = 'nombre' | 'dia' | 'monto';
 type IngresoTemplate = {
   id: string;
   nombre: string;
@@ -25,16 +31,25 @@ export default function IngresosTemplateTable({
   toggleIncomeTemplate: (formData: FormData) => void;
 }) {
   const [busqueda, setBusqueda] = useState('');
+  // El orden inicial es el del ciclo (27→26), no el del número de día.
+  const [orden, setOrden] = useState<Orden<Columna>>({ columna: 'dia', desc: false });
+  const ordenarPor = (columna: Columna) => setOrden((actual) => alternarOrden(actual, columna));
 
-  const ordenados = useMemo(
-    () =>
-      [...ingresos].sort((a, b) => {
-        const porDia = ordenDiaPeriodo(a.dia_mes) - ordenDiaPeriodo(b.dia_mes);
-        if (porDia !== 0) return porDia;
-        return a.nombre.localeCompare(b.nombre, 'es');
-      }),
-    [ingresos]
-  );
+  const ordenados = useMemo(() => {
+    const { columna, desc } = orden;
+    const signo = desc ? -1 : 1;
+    const porDia = (a: IngresoTemplate, b: IngresoTemplate) =>
+      ordenDiaPeriodo(a.dia_mes) - ordenDiaPeriodo(b.dia_mes);
+    const porColumna: Record<Columna, (a: IngresoTemplate, b: IngresoTemplate) => number> = {
+      nombre: (a, b) => compararTexto(a.nombre, b.nombre, desc),
+      dia: (a, b) => porDia(a, b) * signo,
+      monto: (a, b) => (Number(a.monto) - Number(b.monto)) * signo,
+    };
+    return [...ingresos].sort(
+      (a, b) =>
+        porColumna[columna](a, b) || porDia(a, b) || a.nombre.localeCompare(b.nombre, 'es')
+    );
+  }, [ingresos, orden]);
 
   const filtrados = useMemo(() => {
     if (!busqueda.trim()) return ordenados;
@@ -104,9 +119,15 @@ export default function IngresosTemplateTable({
 
       <div className="hidden overflow-hidden rounded-card border border-line bg-surface shadow-card md:block">
         <div className="grid grid-cols-[minmax(0,2fr)_64px_140px_76px_84px] gap-2 border-b border-line bg-canvas/60 px-4 py-2.5 text-[11px] uppercase tracking-wider text-ink-500">
-          <span className="font-semibold">Nombre</span>
-          <span className="font-semibold">Día</span>
-          <span className="font-semibold">Monto</span>
+          <CabeceraOrdenable columna="nombre" orden={orden} onOrdenar={ordenarPor}>
+            Nombre
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="dia" orden={orden} onOrdenar={ordenarPor}>
+            Día
+          </CabeceraOrdenable>
+          <CabeceraOrdenable columna="monto" orden={orden} onOrdenar={ordenarPor}>
+            Monto
+          </CabeceraOrdenable>
           <span />
           <span />
         </div>
