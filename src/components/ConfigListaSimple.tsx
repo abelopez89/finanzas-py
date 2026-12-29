@@ -1,11 +1,11 @@
-import { Aviso, EmptyState } from '@/components/ui/Layout';
+import { Aviso } from '@/components/ui/Layout';
 import FormularioAlta from '@/components/ui/FormularioAlta';
-import NombreEditableConfig from '@/components/NombreEditableConfig';
+import ListaConfigOrdenable from '@/components/ListaConfigOrdenable';
 
 type Item = { id: string; nombre: string; activo: boolean };
 
 /**
- * Lista simple de configuración (métodos de pago, categorías): alta rápida
+ * Lista simple de configuración (categorías): alta rápida
  * arriba, listado con activar/desactivar debajo.
  */
 export default function ConfigListaSimple({
@@ -50,26 +50,7 @@ export default function ConfigListaSimple({
         <button className="btn-primary sm:w-auto">Agregar</button>
       </FormularioAlta>
 
-      <ul className="card divide-y divide-line overflow-hidden">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
-            <NombreEditableConfig
-              id={item.id}
-              nombre={item.nombre}
-              activo={item.activo}
-              action={onRename}
-            />
-            <form action={onToggle}>
-              <input type="hidden" name="id" value={item.id} />
-              <input type="hidden" name="activo" value={String(item.activo)} />
-              <button className="btn-row text-ink-500 hover:bg-canvas">
-                {item.activo ? 'Desactivar' : 'Activar'}
-              </button>
-            </form>
-          </li>
-        ))}
-        {items.length === 0 && <EmptyState mensaje={vacio} />}
-      </ul>
+      <ListaConfigOrdenable items={items} vacio={vacio} onToggle={onToggle} onRename={onRename} />
     </div>
   );
 }

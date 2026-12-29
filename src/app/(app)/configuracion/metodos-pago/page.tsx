@@ -3,8 +3,7 @@ import { getCurrentAccountId } from '@/lib/supabase/account';
 import { revalidatePath } from 'next/cache';
 import { Aviso, EmptyState, Section } from '@/components/ui/Layout';
 import FormularioAlta from '@/components/ui/FormularioAlta';
-import SelectorCuentaRescate from '@/components/SelectorCuentaRescate';
-import NombreEditableConfig from '@/components/NombreEditableConfig';
+import ListaConfigOrdenable from '@/components/ListaConfigOrdenable';
 import CuentaRescateFila from '@/components/CuentaRescateFila';
 
 function revalidar() {
@@ -193,41 +192,14 @@ export default async function MetodosPagoPage() {
           <button className="btn-primary sm:w-auto">Agregar</button>
         </FormularioAlta>
 
-        <ul className="card divide-y divide-line overflow-hidden">
-          {(metodos ?? []).map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <NombreEditableConfig
-                id={m.id}
-                nombre={m.nombre}
-                activo={m.activo}
-                action={renamePaymentMethod}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                {listaCuentas.length > 0 && (
-                  <SelectorCuentaRescate
-                    // defaultValue del select solo se lee al montar: la key
-                    // lo remonta cuando el dato guardado cambia.
-                    key={m.rescue_account_id ?? 'ninguna'}
-                    metodoId={m.id}
-                    valor={m.rescue_account_id ?? null}
-                    cuentas={listaCuentas}
-                    action={setRescueAccount}
-                  />
-                )}
-                <form action={togglePaymentMethod}>
-                  <input type="hidden" name="id" value={m.id} />
-                  <input type="hidden" name="activo" value={String(m.activo)} />
-                  <button className="btn-row whitespace-nowrap text-ink-500 hover:bg-canvas">
-                    {m.activo ? 'Desactivar' : 'Activar'}
-                  </button>
-                </form>
-              </div>
-            </li>
-          ))}
-          {(metodos ?? []).length === 0 && (
-            <EmptyState mensaje="Todavía no cargaste métodos de pago." />
-          )}
-        </ul>
+        <ListaConfigOrdenable
+          items={metodos ?? []}
+          vacio="Todavía no cargaste métodos de pago."
+          onToggle={togglePaymentMethod}
+          onRename={renamePaymentMethod}
+          cuentas={listaCuentas}
+          onCuenta={setRescueAccount}
+        />
       </Section>
 
       <Section titulo="Cuentas de rescate del fondo">
