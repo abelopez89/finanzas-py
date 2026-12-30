@@ -54,6 +54,7 @@ mensuales, control del fondo mutuo y previsiones a 12 meses.
 - **Saldo inicial editable**: ahora se puede corregir el monto/fecha del saldo inicial del fondo después de cargado (antes era de una sola vez, sin vuelta atrás). Al editarlo, el movimiento correspondiente en el libro mayor (`fund_movements`) se actualiza junto con él, para que el saldo del fondo siga siendo consistente.
 - **Orden en Mes Actual y Plantillas**: los gastos ahora se ordenan por día (respetando el ciclo 27→26, no el orden numérico 1-31), después por método de pago, y después por nombre. Los ingresos se ordenan por día y nombre (no tienen método de pago).
   - **Orden por columna en Configuración → Plantillas**: en escritorio, clic en una cabecera ordena la grilla por esa columna y otro clic invierte el sentido. "Día" sigue el ciclo 27→26, y los gastos sin método o categoría quedan siempre al final. Se ordena por lo guardado, no por lo que se está editando.
+  - **Orden por columna en Métodos de pago y Categorías**: mismas cabeceras, también en móvil. Arrancan ordenadas por nombre (antes, por fecha de creación); "Estado" pone primero los activos y los métodos sin cuenta de rescate quedan al final al ordenar por cuenta.
 - **Buscador en vivo en Plantillas**: las tablas de gastos e ingresos mensuales ahora filtran mientras se escribe, sin recargar la página (se extrajo la lógica a componentes cliente `GastosTemplateTable` e `IngresosTemplateTable`).
 - **Menú reordenado**: Dashboard, Mes actual, Extras, Fondo mutuo, Movimientos, Plantillas, Previsiones, Configuración.
 
